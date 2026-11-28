@@ -25,7 +25,9 @@ export function getConfig<T extends keyof ConfigMap>(
       const config = OpenaiEnvSchema.safeParse(env);
 
       if (!config.success) {
-        throw new Error("Invalid OpenAI configuration");
+        throw new Error(
+          `Invalid OpenAI configuration:\n${z.prettifyError(config.error)}`,
+        );
       }
 
       return {
@@ -38,11 +40,14 @@ export function getConfig<T extends keyof ConfigMap>(
       const config = ServerEnvSchema.safeParse(env);
 
       if (!config.success) {
-        throw new Error("Invalid Server configuration");
+        throw new Error(
+          `Invalid Server configuration:\n${z.prettifyError(config.error)}`,
+        );
       }
 
       return {
         PORT: config.data.PORT,
+        DATABASE_URL: config.data.DATABASE_URL,
       } as ConfigMap[T];
     }
 
