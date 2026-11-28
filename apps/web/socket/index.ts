@@ -1,7 +1,11 @@
 "use client";
 
 import { io, type Socket } from "socket.io-client";
-import type { ClientToServerEvents, ServerToClientEvents } from "@repo/shared";
+import type {
+  ClientToServerEvents,
+  ListFilesAck,
+  ServerToClientEvents,
+} from "@repo/shared";
 
 type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -57,4 +61,20 @@ export function ChangeFocus(sessionId: string) {
 
 export function GetMessages(sessionId: string) {
   getSocket().emit("client:session:messages", { sessionId });
+}
+
+export function ListSessionContainers(sessionId: string) {
+  getSocket().emit("client:session:containers", { sessionId });
+}
+
+export function ListContainerFiles(
+  id: string,
+  path: string | undefined,
+  ack: (res: ListFilesAck) => void,
+) {
+  getSocket().emit("client:files:list", path ? { id, path } : { id }, ack);
+}
+
+export function ReadContainerFile(id: string, filePath: string) {
+  getSocket().emit("client:file:read", { id, filePath });
 }

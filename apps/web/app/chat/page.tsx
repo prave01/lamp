@@ -5,6 +5,8 @@ import { TriangleAlert, X } from "lucide-react";
 
 import { useChat, type ChatMessage } from "@/components/chat/chat-provider";
 import { Composer } from "@/components/chat/composer";
+import { ContainersPanel } from "@/components/chat/containers-panel";
+import { Markdown } from "@/components/chat/markdown";
 import { ApprovalRequest, Message, ToolCall } from "@/components/chat/message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,9 +74,12 @@ export default function ChatPage() {
         <h1 className="truncate text-sm font-semibold tracking-tight">
           {active?.title ?? "New chat"}
         </h1>
-        <Badge variant="outline" className="shrink-0 font-mono">
-          {MODEL}
-        </Badge>
+        <div className="flex shrink-0 items-center gap-2">
+          <ContainersPanel sessionId={activeId} />
+          <Badge variant="outline" className="font-mono">
+            {MODEL}
+          </Badge>
+        </div>
       </header>
 
       <div
@@ -120,9 +125,7 @@ export default function ChatPage() {
 
                 {message.parts.map((part) =>
                   part.kind === "text" ? (
-                    <p key={part.id} className="whitespace-pre-wrap">
-                      {part.text}
-                    </p>
+                    <Markdown key={part.id} content={part.text} />
                   ) : (
                     <ToolCall
                       key={part.id}
