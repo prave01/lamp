@@ -9,8 +9,6 @@ import {
 } from "./container.helpers";
 import { PassThrough } from "node:stream";
 import { IGNORED, WORKSPACE } from "../../constants";
-import { ClientToServerEvents, ServerToClientEvents } from "@repo/shared";
-import { Socket } from "socket.io";
 
 export const createContainer = async (
   sandboxId: string,
@@ -25,10 +23,14 @@ export const createContainer = async (
     WorkingDir: "/workspace/",
     Cmd: ["sleep", "infinity"],
     Tty: true,
+    ExposedPorts: { "3002/tcp": {} },
     HostConfig: {
       NetworkMode: sandboxId,
-      Memory: 512 * 1024 * 1024, // 512MB,
-      NanoCpus: 1 * 1e9, // 1 CPU
+      Memory: 1024 * 1024 * 1024, // 512MB
+      NanoCpus: 2 * 1e9, // 2 CPU
+      PortBindings: {
+        "3000/tcp": [{ HostIp: "127.0.0.1", HostPort: "3002" }],
+      },
     },
   });
 
