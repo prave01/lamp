@@ -1,10 +1,16 @@
 import { docker } from "..";
 import type Dockerode from "dockerode";
-import { getAgent } from "../../libs/db";
 import path from "node:path";
 import tar from "tar-stream";
-import { exitCode } from "node:process";
-import { ContainerError, getContainerOrThrow } from "./container.helpers";
+import {
+  ContainerError,
+  getContainerOrThrow,
+  resolveInWorkspace,
+} from "./container.helpers";
+import { PassThrough } from "node:stream";
+import { IGNORED, WORKSPACE } from "../../constants";
+import { ClientToServerEvents, ServerToClientEvents } from "@repo/shared";
+import { Socket } from "socket.io";
 
 export const createContainer = async (
   sandboxId: string,
@@ -39,19 +45,26 @@ export const execInContainer = async (
   const container = await getContainerOrThrow(id);
 
   const exec = await container.exec({
-    Tty: true,
+    Tty: false,
     AttachStdout: true,
     AttachStderr: true,
     Cmd: cmd,
   });
 
-  const stream = await exec.start({ Tty: true });
+  const stream = await exec.start({ Tty: false });
 
   let output = "";
-  for await (const chunk of stream) {
-    output += chunk.toString("utf-8");
+
+  const sink = new PassThrough().setEncoding("utf8").on("data", (chunk) => {
+    output += chunk;
     onChunk?.(output);
-  }
+  });
+
+  container.modem.demuxStream(stream, sink, sink);
+  await new Promise((resolve, reject) => {
+    stream.on("end", resolve);
+    stream.on("error", reject);
+  });
 
   const { ExitCode } = await exec.inspect();
   if (ExitCode !== 0) {
@@ -69,10 +82,7 @@ export const writeContainerFile = async (
   content: string,
   filePath: string,
 ) => {
-  const full = path.posix.resolve("/workspace", filePath);
-  if (!full.startsWith("/workspace/")) {
-    throw new ContainerError("Path must be inside /workspace/");
-  }
+  const full = resolveInWorkspace(filePath);
 
   const container = await getContainerOrThrow(id);
   const dir = path.posix.dirname(full);
@@ -87,16 +97,14 @@ export const writeContainerFile = async (
   for await (const chunk of pack) chunks.push(chunk as Buffer);
 
   await container.putArchive(Buffer.concat(chunks), { path: dir });
+
   return { path: full };
 };
 
 const MAX_READ_BYTES = 100_000;
 
 export const readContainerFile = async (id: string, filePath: string) => {
-  const full = path.posix.resolve("/workspace", filePath);
-  if (!full.startsWith("/workspace/")) {
-    throw new ContainerError("Path must be inside /workspace/");
-  }
+  const full = resolveInWorkspace(filePath);
 
   const container = await getContainerOrThrow(id);
 
@@ -134,4 +142,19 @@ export const readContainerFile = async (id: string, filePath: string) => {
   }
 
   throw new ContainerError(`Could not read ${full}`);
+};
+
+export const listFiles = async (id: string, dir: string = WORKSPACE) => {
+  const full = resolveInWorkspace(dir);
+  const { output } = await execInContainer(id, ["ls", "-1Ap", full]);
+
+  return output
+    .split("\n")
+    .filter(Boolean)
+    .map((line) =>
+      line.endsWith("/")
+        ? { name: line.slice(0, -1), type: "dir" as const }
+        : { name: line, type: "file" as const },
+    )
+    .filter((e) => !IGNORED.has(e.name));
 };

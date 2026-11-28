@@ -4,6 +4,8 @@ import { db } from "../../db";
 import { agentContainerTable } from "../../db/db.schema";
 import { getAgent } from "../../libs/db";
 import type { ContainerEvent } from "./container.types";
+import path from "node:path";
+import { WORKSPACE } from "../../constants";
 
 export const startDockerEventListener = async () => {
   const stream = await docker.getEvents({
@@ -46,5 +48,13 @@ export const errMessage = (err: unknown) =>
 export async function getContainerOrThrow(id: string) {
   const agent = await getAgent(id);
   if (!agent) throw new ContainerError(`No agent container found for: ${id}`);
-  return docker.getContainer(agent.id);
+  return docker.getContainer(id);
 }
+
+export const resolveInWorkspace = (p: string) => {
+  if (!(p === WORKSPACE) && !p.startsWith(WORKSPACE)) {
+    throw new ContainerError("Path must be inside the /workspace/");
+  }
+  const full = path.posix.resolve(WORKSPACE, p);
+  return full;
+};
