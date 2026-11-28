@@ -136,7 +136,7 @@ export const runLoop = async (
               tool.call_id,
             );
 
-            console.log("Tool call output", result);
+            console.log("Tool call output from the loop", result);
 
             await dbCtx.append({
               name: tool.name,
