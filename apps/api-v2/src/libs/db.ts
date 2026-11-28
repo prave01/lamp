@@ -11,6 +11,14 @@ export const listSessions = async () => {
 };
 
 export const listSessionMessages = async (sessionId: string) => {
+  const session = await db.query.sessionTable.findFirst({
+    where: {
+      id: sessionId,
+    },
+  });
+
+  if (!session) return null;
+
   return await db.query.messageTable.findMany({
     where: {
       sessionId,
@@ -33,6 +41,22 @@ export const getAgent = async (id: string) => {
   return await db.query.agentContainerTable.findFirst({
     where: {
       id,
+    },
+  });
+};
+
+export const getSessionContainers = async (sessionId: string) => {
+  const sandbox = await db.query.sandboxTable.findFirst({
+    where: {
+      sessionId,
+    },
+  });
+
+  if (!sandbox) return null;
+
+  return await db.query.agentContainerTable.findMany({
+    where: {
+      sandboxId: sandbox.id,
     },
   });
 };

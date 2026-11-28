@@ -12,6 +12,7 @@ import {
   ContainerError,
   errMessage,
 } from "../../../sandbox/container/container.helpers";
+import { getSessionContainers } from "../../../libs/db";
 
 export const createAgentContainer = defineTool({
   name: "createAgentContainer",
@@ -29,7 +30,7 @@ export const createAgentContainer = defineTool({
       ),
     isAgentLooking: z.boolean().describe("Mark this to true when you "),
   }),
-  execute: async ({ name, sandboxId }) => {
+  execute: async ({ name, sandboxId }, ctx) => {
     const container = await createContainer(sandboxId, name);
 
     try {
@@ -39,13 +40,25 @@ export const createAgentContainer = defineTool({
 
       await container.start();
 
-      return { ok: true, containerId: container.id, name };
+      ctx?.socket.emit("server:container:created", {
+        id: container.id,
+        name,
+        sandboxId,
+        status: "created",
+      });
+
+      const output = JSON.stringify({
+        containerId: container.id,
+        name,
+      });
+
+      return { ok: true, output };
     } catch (err) {
-      await container.remove({ force: true }).catch(() => { });
+      await container.remove({ force: true }).catch(() => {});
 
       return {
         ok: false,
-        error: err instanceof Error ? err.message : String(err),
+        output: err instanceof Error ? err.message : String(err),
       };
     }
   },
@@ -75,16 +88,27 @@ export const execCommand = defineTool({
         exitCode: result.exitCode,
       });
 
+      if (result.exitCode === 1) {
+        throw new ContainerError(result.output, result.exitCode);
+      }
+
       return {
+        ok: true,
         output: result.output,
       };
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+
       ctx?.socket.emit("server:tool:exec:done", {
         callId: ctx.callId,
         output: errMessage(err),
         exitCode: err instanceof ContainerError ? (err.exitCode ?? null) : null,
       });
-      throw err;
+
+      return {
+        ok: false,
+        output: msg,
+      };
     }
   },
 });
@@ -100,23 +124,47 @@ export const listSessionAgents = defineTool({
       ),
   }),
   execute: async ({ sessionId }) => {
-    const sandbox = await db.query.sandboxTable.findFirst({
-      where: {
-        sessionId,
-      },
-    });
+    const containers = await getSessionContainers(sessionId);
 
-    if (!sandbox) {
-      return `There is no sandbox for the session: ${sessionId}`;
+    if (!containers) {
+      return {
+        ok: false,
+        output: `There is no sandbox for the session: ${sessionId}`,
+      };
     }
 
-    const agents = await db.query.agentContainerTable.findMany({
-      where: {
-        sandboxId: sandbox?.id,
-      },
-    });
+    return {
+      ok: true,
+      output: JSON.stringify(containers),
+    };
+  },
+});
 
-    return agents;
+export const listSessionContainers = defineTool({
+  name: "listSessionContainers",
+  description:
+    "Lists all the containers running inside the sandbox for this session",
+  inputSchema: z.object({
+    sessionId: z
+      .uuid()
+      .describe(
+        "Pass the sessionId to get the containers that this session contains",
+      ),
+  }),
+  execute: async ({ sessionId }) => {
+    const containers = await getSessionContainers(sessionId);
+
+    if (!containers) {
+      return {
+        ok: false,
+        output: `There is no sandbox for the session: ${sessionId}`,
+      };
+    }
+
+    return {
+      ok: true,
+      output: JSON.stringify(containers),
+    };
   },
 });
 
@@ -132,18 +180,23 @@ export const writeFileInContainer = defineTool({
         "File path that starts with /workspace/ so it writes the file inside the workspace",
       ),
   }),
-  execute: async ({ containerId, content, path }) => {
+  execute: async ({ containerId, content, path }, ctx) => {
     try {
       const result = await writeContainerFile(containerId, content, path);
 
+      ctx?.socket.emit("server:file:changes", {
+        path: result.path,
+        content,
+      });
+
       return {
         ok: true,
-        output: result,
+        output: result.path,
       };
     } catch (err) {
       return {
         ok: false,
-        error: errMessage(err),
+        output: errMessage(err),
       };
     }
   },
@@ -164,7 +217,6 @@ export const readFileInContainer = defineTool({
   execute: async ({ containerId, path }) => {
     try {
       const content = await readContainerFile(containerId, path);
-
       return {
         ok: true,
         output: content,
@@ -172,7 +224,7 @@ export const readFileInContainer = defineTool({
     } catch (err) {
       return {
         ok: false,
-        error: errMessage(err),
+        output: errMessage(err),
       };
     }
   },

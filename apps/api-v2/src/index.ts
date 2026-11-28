@@ -5,18 +5,29 @@ import { Server } from "socket.io";
 import { Server as BunEngine } from "@socket.io/bun-engine";
 import {
   createSessionSchema,
+  listFilesSchema,
   sessionMetaDataSchema,
   type ClientToServerEvents,
   type ServerToClientEvents,
 } from "@repo/shared";
 import { generateText, pending, runLoop } from "./llm/llm.openai";
-import z from "zod";
+import z, { parse } from "zod";
 import { sessionTable } from "./db/db.schema";
 import { DbContext } from "./llm/context/db.context";
 import OpenAI from "openai";
-import { getSession, listSessionMessages, listSessions } from "./libs/db";
+import {
+  getSession,
+  getSessionContainers,
+  listSessionMessages,
+  listSessions,
+} from "./libs/db";
 import { eq } from "drizzle-orm";
 import { startDockerEventListener } from "./sandbox/container/container.helpers";
+import {
+  listFiles,
+  readContainerFile,
+} from "./sandbox/container/container.docker";
+import path from "node:path";
 
 const app = new Hono();
 
@@ -174,9 +185,56 @@ io.on("connection", async (socket) => {
   socket.on("client:session:messages", async ({ sessionId }) => {
     const res = await listSessionMessages(sessionId);
 
+    if (!res) {
+      return socket.emit("server:session:error", {
+        message: `No session found for ${sessionId}`,
+        errors: {},
+      });
+    }
+
     socket.emit("server:session:messages", {
       messages: res,
     });
+  });
+
+  socket.on("client:session:containers", async ({ sessionId }) => {
+    const containers = await getSessionContainers(sessionId);
+
+    // No sandbox yet is a normal state (the agent hasn't created one), not
+    // an error — unlike a session that doesn't exist at all.
+    socket.emit("server:session:containers", {
+      sessionId,
+      containers: containers ?? [],
+    });
+  });
+
+  socket.on("client:files:list", async (payload, ack) => {
+    const parsed = listFilesSchema.safeParse(payload);
+    if (!parsed.success) {
+      return ack({ ok: false, error: z.prettifyError(parsed.error) });
+    }
+    try {
+      const files = await listFiles(parsed.data.id, parsed.data.path);
+      ack?.({ ok: true, files });
+    } catch (e) {
+      ack?.({ ok: false, error: e instanceof Error ? e.message : String(e) });
+    }
+  });
+
+  socket.on("client:file:read", async ({ id, filePath }) => {
+    const name = path.posix.basename(filePath);
+    try {
+      const content = await readContainerFile(id, filePath);
+      socket.emit("server:file:content", {
+        name,
+        content,
+      });
+    } catch (err) {
+      socket.emit("server:file:content", {
+        name: name,
+        content: "Error while fetching the content",
+      });
+    }
   });
 });
 
