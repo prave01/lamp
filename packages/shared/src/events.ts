@@ -1,6 +1,5 @@
 import type OpenAI from "openai";
 import z from "zod";
-import { output } from "zod/mini";
 
 export const sessionMetaDataSchema = z.object({
   sessionId: z.uuid(),
@@ -105,7 +104,59 @@ export const execDone = z.object({
   exitCode: z.number().nullable().optional(),
 });
 
+export const listFilesSchema = z.object({
+  id: z.string(),
+  path: z.string().optional(),
+});
+
+export const filesListSchema = z.array(
+  z.object({
+    name: z.string(),
+    type: z.enum(["file", "dir"]),
+  }),
+);
+
+export const listFilesAckSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), files: filesListSchema }),
+  z.object({ ok: z.literal(false), error: z.string() }),
+]);
+
+export const fileReadSchema = z.object({
+  id: z.string(),
+  filePath: z.string(),
+});
+
+export const fileContentSchema = z.object({
+  name: z.string(),
+  content: z.string(),
+});
+
+export const fileChanges = z.object({
+  path: z.string(),
+  content: z.string(),
+});
+
+export const containerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  sandboxId: z.string(),
+  status: z.string().nullable(),
+});
+
+export const listSessionContainersSchema = z.object({
+  sessionId: z.uuid(),
+});
+
+export const sessionContainersSchema = z.object({
+  sessionId: z.uuid(),
+  containers: z.array(containerSchema),
+});
+
+export type ListFilesAck = z.infer<typeof listFilesAckSchema>;
+export type ListFilesPayload = z.infer<typeof listFilesSchema>;
+
 export type sessionMetaData = z.infer<typeof sessionMetaDataSchema>;
+export type ContainerInfo = z.infer<typeof containerSchema>;
 
 export interface ClientToServerEvents {
   "client:session:create": (data: z.infer<typeof createSessionSchema>) => void;
@@ -119,6 +170,14 @@ export interface ClientToServerEvents {
   "client:sandbox:unwatch": (data: z.infer<typeof sandboxWatchUnwatch>) => void;
   "client:session:changeFocus": (
     data: z.infer<typeof changeUserFocusSession>,
+  ) => void;
+  "client:files:list": (
+    data: ListFilesPayload,
+    ack: (res: ListFilesAck) => void,
+  ) => void;
+  "client:file:read": (data: z.infer<typeof fileReadSchema>) => void;
+  "client:session:containers": (
+    data: z.infer<typeof listSessionContainersSchema>,
   ) => void;
 }
 
@@ -139,4 +198,10 @@ export interface ServerToClientEvents {
   "server:tool:ran": (data: z.infer<typeof toolRan>) => void;
   "server:tool:exec:log": (data: z.infer<typeof execLog>) => void;
   "server:tool:exec:done": (data: z.infer<typeof execDone>) => void;
+  "server:file:content": (data: z.infer<typeof fileContentSchema>) => void;
+  "server:file:changes": (data: z.infer<typeof fileChanges>) => void;
+  "server:session:containers": (
+    data: z.infer<typeof sessionContainersSchema>,
+  ) => void;
+  "server:container:created": (data: z.infer<typeof containerSchema>) => void;
 }
