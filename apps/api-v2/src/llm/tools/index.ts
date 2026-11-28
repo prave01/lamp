@@ -71,25 +71,18 @@ export const executor = async (
     }
   }
 
-  try {
-    const output = await tool.execute(parsedArgs.data as never, {
-      socket,
-      callId,
-    });
+  const output = await tool.execute(parsedArgs.data as never, {
+    socket,
+    callId,
+  });
 
-    socket.emit("server:tool:ran", {
-      name,
-      callId,
-      sessionId,
-    });
+  socket.emit("server:tool:ran", {
+    name,
+    callId,
+    sessionId,
+  });
 
-    return { ok: true, output };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
+  return { output };
 };
 
 const requestApproval = (

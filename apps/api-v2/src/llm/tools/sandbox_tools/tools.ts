@@ -1,4 +1,5 @@
 import { db } from "../../../db";
+import { errMessage } from "../../../sandbox/container/container.helpers";
 import { createSandboxNetwork } from "../../../sandbox/sandbox.docker";
 import { defineTool } from "../tools.helpers";
 import z from "zod";
@@ -12,7 +13,18 @@ export const createSandbox = defineTool({
       .describe("Pass the sessionId to create the sandbox for that session"),
   }),
   execute: async ({ sessionId }) => {
-    return await createSandboxNetwork(sessionId);
+    try {
+      const result = await createSandboxNetwork(sessionId);
+      return {
+        ok: true,
+        output: result.sandboxId as string,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        output: errMessage(err),
+      };
+    }
   },
 });
 
@@ -28,12 +40,21 @@ export const getSandboxDetails = defineTool({
       ),
   }),
   execute: async ({ sessionId }) => {
-    const sandbox = await db.query.sandboxTable.findFirst({
-      where: {
-        sessionId,
-      },
-    });
-
-    return sandbox;
+    try {
+      const sandbox = await db.query.sandboxTable.findFirst({
+        where: {
+          sessionId,
+        },
+      });
+      return {
+        ok: true,
+        output: JSON.stringify(sandbox),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        output: errMessage(err),
+      };
+    }
   },
 });

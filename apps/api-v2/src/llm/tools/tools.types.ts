@@ -13,7 +13,10 @@ export type ToolDefinition<T extends ZodType> = {
       socket: Socket<ClientToServerEvents, ServerToClientEvents>;
       callId: string;
     },
-  ) => Promise<any> | any;
+  ) => Promise<{
+    ok: boolean;
+    output: string;
+  }>;
 };
 
 export type ExtendedTool<T extends ZodType> = OpenAI.Responses.FunctionTool & {
