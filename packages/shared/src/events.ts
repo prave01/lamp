@@ -179,6 +179,7 @@ export interface ClientToServerEvents {
   "client:session:containers": (
     data: z.infer<typeof listSessionContainersSchema>,
   ) => void;
+  "client:stop:exec": () => void;
 }
 
 export interface ServerToClientEvents {

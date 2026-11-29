@@ -215,6 +215,9 @@ io.on("connection", async (socket) => {
     }
     try {
       const files = await listFiles(parsed.data.id, parsed.data.path);
+      if (!files) {
+        throw new Error("Error while fetching the file lists");
+      }
       ack?.({ ok: true, files });
     } catch (e) {
       ack?.({ ok: false, error: e instanceof Error ? e.message : String(e) });
@@ -235,6 +238,14 @@ io.on("connection", async (socket) => {
         content: "Error while fetching the content",
       });
     }
+  });
+
+  socket.on("disconnect", () => {
+    socket.data.controller?.abort();
+  });
+
+  socket.on("client:stop:exec", () => {
+    socket.data.controller?.abort();
   });
 });
 
