@@ -3,7 +3,11 @@
 import * as React from "react";
 import { TriangleAlert, X } from "lucide-react";
 
-import { useChat, type ChatMessage } from "@/components/chat/chat-provider";
+import {
+  EXEC_TOOL_NAME,
+  useChat,
+  type ChatMessage,
+} from "@/components/chat/chat-provider";
 import { Composer } from "@/components/chat/composer";
 import { ContainersPanel } from "@/components/chat/containers-panel";
 import { Markdown } from "@/components/chat/markdown";
@@ -50,6 +54,7 @@ export default function ChatPage() {
     respond,
     send,
     dismissNotice,
+    stopExec,
   } = useChat();
 
   const active = sessions.find((s) => s.id === activeId);
@@ -138,6 +143,9 @@ export default function ChatPage() {
                       }
                       logs={part.logs}
                       status={part.status}
+                      onStop={
+                        part.name === EXEC_TOOL_NAME ? stopExec : undefined
+                      }
                     />
                   ),
                 )}

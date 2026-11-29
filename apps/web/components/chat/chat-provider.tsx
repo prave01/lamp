@@ -10,6 +10,7 @@ import {
   ListSessions,
   RespondApproval,
   RunSession,
+  StopExec,
   getSocket,
 } from "@/socket";
 
@@ -41,6 +42,10 @@ export type SessionSummary = {
 
 export type ChatStatus = "idle" | "creating" | "streaming";
 
+// The only tool the stop-signal applies to; `client:stop:exec` aborts
+// whatever exec call is currently running on the socket, nothing else.
+export const EXEC_TOOL_NAME = "execCommand";
+
 // A tool call the server is holding until the user approves or rejects it.
 export type PendingApproval = {
   approvalId: string;
@@ -64,6 +69,8 @@ type ChatContextValue = {
   send: (query: string) => void;
   select: (id: string | null) => void;
   dismissNotice: () => void;
+  /** Aborts the exec tool call currently running in the active session. */
+  stopExec: () => void;
 };
 
 // Messages typed before the server has created the session live under this key.
@@ -533,6 +540,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const dismissNotice = React.useCallback(() => setNotice(null), []);
 
+  const stopExec = React.useCallback(() => StopExec(), []);
+
   const respond = React.useCallback(
     (approved: boolean) => {
       if (!pendingApproval) return;
@@ -563,6 +572,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       send,
       select,
       dismissNotice,
+      stopExec,
     }),
     [
       sessions,
@@ -577,6 +587,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       send,
       select,
       dismissNotice,
+      stopExec,
     ],
   );
 

@@ -78,3 +78,7 @@ export function ListContainerFiles(
 export function ReadContainerFile(id: string, filePath: string) {
   getSocket().emit("client:file:read", { id, filePath });
 }
+
+export function StopExec() {
+  getSocket().emit("client:stop:exec");
+}

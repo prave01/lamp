@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Bot, Check, Copy, ShieldQuestion, Wrench, X } from "lucide-react";
+import { Bot, Check, Copy, ShieldQuestion, Square, Wrench, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -121,12 +121,15 @@ export function ToolCall({
   output,
   logs,
   status = "done",
+  onStop,
 }: {
   name: string;
   args: string;
   output?: string;
   logs?: string;
   status?: "running" | "done" | "error";
+  /** Shown as a "Stop" button next to the status while the call is running. */
+  onStop?: () => void;
 }) {
   return (
     <div className="overflow-hidden rounded-lg border bg-background">
@@ -135,13 +138,26 @@ export function ToolCall({
           <Wrench />
           {name}
         </Badge>
-        <span className="text-xs text-muted-foreground">
-          {status === "error"
-            ? "Failed"
-            : status === "running"
-              ? "Running"
-              : "Finished"}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">
+            {status === "error"
+              ? "Failed"
+              : status === "running"
+                ? "Running"
+                : "Finished"}
+          </span>
+          {status === "running" && onStop ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-6 gap-1 px-2 text-xs"
+              onClick={onStop}
+            >
+              <Square className="size-3" />
+              Stop
+            </Button>
+          ) : null}
+        </div>
       </div>
       <pre className="overflow-x-auto px-3 py-2 text-foreground">{args}</pre>
       {output || logs ? (
