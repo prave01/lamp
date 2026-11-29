@@ -12,6 +12,8 @@ export type ToolDefinition<T extends ZodType> = {
     ctx?: {
       socket: Socket<ClientToServerEvents, ServerToClientEvents>;
       callId: string;
+      /** Aborted when the user stops the run: generation and every tool share it. */
+      signal: AbortSignal;
     },
   ) => Promise<{
     ok: boolean;

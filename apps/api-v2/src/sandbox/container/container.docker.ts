@@ -43,7 +43,10 @@ export const execInContainer = async (
   id: string,
   cmd: string[],
   onChunk?: (text: string) => void,
+  signal?: AbortSignal,
 ) => {
+  signal?.throwIfAborted();
+
   const container = await getContainerOrThrow(id);
 
   const exec = await container.exec({
@@ -63,10 +66,39 @@ export const execInContainer = async (
   });
 
   container.modem.demuxStream(stream, sink, sink);
-  await new Promise((resolve, reject) => {
-    stream.on("end", resolve);
-    stream.on("error", reject);
+
+  let aborted = false;
+
+  await new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      aborted = true;
+      stream.destroy();
+      resolve();
+    };
+
+    const cleanup = () => signal?.removeEventListener("abort", onAbort);
+
+    if (signal?.aborted) return onAbort();
+
+    signal?.addEventListener("abort", onAbort);
+
+    stream.on("end", () => {
+      cleanup();
+      resolve();
+    });
+    stream.on("error", (err) => {
+      cleanup();
+      reject(err);
+    });
   });
+
+  if (aborted) {
+    return {
+      output: `${output}\n[Aborted or timed out; the command may still be running in the container]`,
+      exitCode: null,
+      aborted: true,
+    };
+  }
 
   const { ExitCode } = await exec.inspect();
   if (ExitCode !== 0) {
@@ -76,20 +108,24 @@ export const execInContainer = async (
     );
   }
 
-  return { output, exitCode: ExitCode };
+  return { output, exitCode: ExitCode, aborted: false };
 };
 
 export const writeContainerFile = async (
   id: string,
   content: string,
   filePath: string,
+  signal?: AbortSignal,
 ) => {
+  signal?.throwIfAborted();
+
   const full = resolveInWorkspace(filePath);
 
   const container = await getContainerOrThrow(id);
   const dir = path.posix.dirname(full);
 
-  await execInContainer(id, ["mkdir", "-p", dir]);
+  await execInContainer(id, ["mkdir", "-p", dir], undefined, signal);
+  signal?.throwIfAborted();
 
   const pack = tar.pack();
   pack.entry({ name: path.posix.basename(full), mode: 0o644 }, content);
@@ -98,22 +134,35 @@ export const writeContainerFile = async (
   const chunks: Buffer[] = [];
   for await (const chunk of pack) chunks.push(chunk as Buffer);
 
-  await container.putArchive(Buffer.concat(chunks), { path: dir });
+  // Forwarded straight to the underlying HTTP request to the daemon, so
+  // this genuinely cancels the upload mid-flight rather than just giving up
+  // on waiting for it.
+  await container.putArchive(Buffer.concat(chunks), {
+    path: dir,
+    abortSignal: signal,
+  });
 
   return { path: full };
 };
 
 const MAX_READ_BYTES = 100_000;
 
-export const readContainerFile = async (id: string, filePath: string) => {
+export const readContainerFile = async (
+  id: string,
+  filePath: string,
+  signal?: AbortSignal,
+) => {
+  signal?.throwIfAborted();
+
   const full = resolveInWorkspace(filePath);
 
   const container = await getContainerOrThrow(id);
 
   let archive: NodeJS.ReadableStream;
   try {
-    archive = await container.getArchive({ path: full });
+    archive = await container.getArchive({ path: full, abortSignal: signal });
   } catch (err) {
+    if (signal?.aborted) throw err;
     throw new ContainerError(`File not found: ${full}`);
   }
 

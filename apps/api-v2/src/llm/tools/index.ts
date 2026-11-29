@@ -30,6 +30,7 @@ export const executor = async (
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
   args: string,
   callId: string,
+  signal: AbortSignal,
 ) => {
   const tool = ToolRegistry[name];
 
@@ -39,6 +40,10 @@ export const executor = async (
 
   if (!tool.execute) {
     return { ok: false, error: `Tool "${name}" has no execute function` };
+  }
+
+  if (signal.aborted) {
+    return { ok: false, error: "Aborted by user" };
   }
 
   let json: unknown;
@@ -69,11 +74,18 @@ export const executor = async (
     if (!ok) {
       return { ok: false, error: "User rejected this action" };
     }
+
+    // The approval wait can take minutes; the run may have been stopped
+    // while it was pending.
+    if (signal.aborted) {
+      return { ok: false, error: "Aborted by user" };
+    }
   }
 
   const output = await tool.execute(parsedArgs.data as never, {
     socket,
     callId,
+    signal,
   });
 
   socket.emit("server:tool:ran", {

@@ -36,7 +36,7 @@ export const runLoop = async (
   socket: Socket,
   onEvent?: (event: OpenAI.Responses.ResponseStreamEvent) => void,
 ) => {
-  const MAX_TURNS = 10;
+  const MAX_TURNS = 20;
 
   // prevent from adding system prompt muiltiple times
   const message = await db.query.messageTable.findFirst({
@@ -76,134 +76,173 @@ export const runLoop = async (
 
   let finalText: string | undefined;
 
-  for (let turn = 0; turn < MAX_TURNS; turn++) {
-    const toolCallSet = new Map<string, ToolCallMeta>();
-    const executedTools: GenerateTextResult["toolCalls"] = [];
+  // One controller per run: stopping it aborts the in-flight generation and
+  // every tool call made from it (`executor` and `execCommand` both read
+  // this same signal), not just whichever tool happens to be running.
+  const controller = new AbortController();
+  const signal = controller.signal;
 
-    try {
-      const stream = client.responses.stream({
-        input: await dbCtx.load(),
-        model: model,
-        tools,
-      });
+  if (socket) {
+    socket.data.controller = controller;
+  }
 
-      for await (const event of stream) {
-        if (onEvent) {
-          onEvent(event);
-        }
+  try {
+    turns: for (let turn = 0; turn < MAX_TURNS; turn++) {
+      if (signal.aborted) break turns;
 
-        switch (event.type) {
-          case "response.output_text.delta":
-            // process.stdout.write(event.delta);
-            break;
+      const toolCallSet = new Map<string, ToolCallMeta>();
+      const executedTools: GenerateTextResult["toolCalls"] = [];
 
-          case "response.output_text.done":
-            finalText = event.text;
-            break;
+      try {
+        const stream = client.responses.stream(
+          {
+            input: await dbCtx.load(),
+            model: model,
+            tools,
+          },
+          { signal },
+        );
 
-          case "response.output_item.added":
-            if (event.item.type === "function_call" && event.item.id) {
-              toolCallSet.set(event.item.id, {
-                name: event.item.name,
-                call_id: event.item.call_id,
+        for await (const event of stream) {
+          if (onEvent) {
+            onEvent(event);
+          }
+
+          switch (event.type) {
+            case "response.output_text.delta":
+              // process.stdout.write(event.delta);
+              break;
+
+            case "response.output_text.done":
+              finalText = event.text;
+              break;
+
+            case "response.output_item.added":
+              if (event.item.type === "function_call" && event.item.id) {
+                toolCallSet.set(event.item.id, {
+                  name: event.item.name,
+                  call_id: event.item.call_id,
+                });
+              }
+              break;
+
+            case "response.function_call_arguments.done": {
+              const tool = toolCallSet.get(event.item_id);
+
+              console.log("Tool call:", tool?.name);
+              console.log("Args:", event.arguments);
+
+              if (!tool) {
+                console.log(
+                  `No tool metadata for item_id = ${event.item_id}; skipping.`,
+                );
+                break;
+              }
+
+              await dbCtx.append({
+                name: tool.name,
+                type: "function_call",
+                call_id: tool.call_id,
+                arguments: event.arguments,
               });
-            }
-            break;
 
-          case "response.function_call_arguments.done": {
-            const tool = toolCallSet.get(event.item_id);
-
-            console.log("Tool call:", tool?.name);
-            console.log("Args:", event.arguments);
-
-            if (!tool) {
-              console.log(
-                `No tool metadata for item_id = ${event.item_id}; skipping.`,
+              // executor goes here
+              const result = await executor(
+                tool.name as keyof typeof ToolRegistry,
+                dbCtx.sessionId,
+                socket,
+                event.arguments,
+                tool.call_id,
+                signal,
               );
+
+              console.log("Tool call output from the loop", result);
+
+              await dbCtx.append({
+                name: tool.name,
+                type: "function_call_output",
+                call_id: tool.call_id,
+                output: JSON.stringify(result),
+              });
+
+              executedTools.push({
+                name: tool.name,
+                callId: tool.call_id,
+                arguments: event.arguments,
+              });
+
+              // The abort fired mid-turn (e.g. while this or an earlier tool
+              // call was running): stop issuing further tool calls instead
+              // of looping back into the model.
+              if (signal.aborted) break turns;
+
               break;
             }
 
-            await dbCtx.append({
-              name: tool.name,
-              type: "function_call",
-              call_id: tool.call_id,
-              arguments: event.arguments,
-            });
+            case "response.incomplete":
+              const message =
+                event.response.error?.message ??
+                "Model response incomplete for unknown reason.";
+              throw new Error(message);
 
-            // executor goes here
-            const result = await executor(
-              tool.name as keyof typeof ToolRegistry,
-              dbCtx.sessionId,
-              socket,
-              event.arguments,
-              tool.call_id,
-            );
+            case "response.failed": {
+              const message =
+                event.response.error?.message ?? "Model response failed.";
+              throw new Error(message);
+            }
 
-            console.log("Tool call output from the loop", result);
-
-            await dbCtx.append({
-              name: tool.name,
-              type: "function_call_output",
-              call_id: tool.call_id,
-              output: JSON.stringify(result),
-            });
-
-            executedTools.push({
-              name: tool.name,
-              callId: tool.call_id,
-              arguments: event.arguments,
-            });
-
-            break;
+            default:
+              break;
           }
-
-          case "response.incomplete":
-            const message =
-              event.response.error?.message ??
-              "Model response incomplete for unknown reason.";
-            throw new Error(message);
-
-          case "response.failed": {
-            const message =
-              event.response.error?.message ?? "Model response failed.";
-            throw new Error(message);
-          }
-
-          default:
-            break;
         }
-      }
-    } catch (err) {
-      if (err instanceof OpenAIError) {
-        console.error("OpenAIError");
-        throw err;
+      } catch (err) {
+        // Aborting mid-stream rejects client.responses.stream(); that's the
+        // stop signal doing its job, not a failure to report.
+        if (signal.aborted) break turns;
+
+        if (err instanceof OpenAIError) {
+          console.error("OpenAIError");
+          throw err;
+        }
+
+        console.error(err);
+        throw new Error("Error while llm generating");
       }
 
-      console.error(err);
-      throw new Error("Error while llm generating");
+      if (toolCallSet.size === 0) {
+        if (!finalText) {
+          throw new Error("Stream completed with no response");
+        }
+
+        await dbCtx.append({
+          type: "message",
+          role: "assistant",
+          content: finalText,
+        });
+
+        return {
+          finalText,
+          executedTools,
+        };
+      }
     }
 
-    if (toolCallSet.size === 0) {
-      if (!finalText) {
-        throw new Error("Stream completed with no response");
-      }
-
-      await dbCtx.append({
-        type: "message",
-        role: "assistant",
-        content: finalText,
-      });
-
+    if (signal.aborted) {
       return {
-        finalText,
-        executedTools,
+        finalText: finalText ?? "",
+        executedTools: [],
+        stopped: true,
       };
     }
-  }
 
-  throw new Error(
-    `Agent exceeded maximum of ${MAX_TURNS} turns without converging.`,
-  );
+    throw new Error(
+      `Agent exceeded maximum of ${MAX_TURNS} turns without converging.`,
+    );
+  } finally {
+    if (socket && socket.data.controller === controller) {
+      socket.data.controller = undefined;
+    }
+  }
 };
 
 export async function generateText<T extends ZodType>(

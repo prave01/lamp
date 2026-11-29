@@ -73,12 +73,25 @@ export const execCommand = defineTool({
   }),
   execute: async ({ containerId, cmd }, ctx) => {
     try {
-      const result = await execInContainer(containerId, cmd, (text) => {
-        ctx?.socket.emit("server:tool:exec:log", {
-          callId: ctx.callId,
-          text,
-        });
-      });
+      // Shares the run's single abort signal (set by runLoop; stopped by
+      // either client:stop:exec or a disconnect) so stopping the run also
+      // tears down a command that's mid-exec, plus a hard timeout.
+      const signal = AbortSignal.any([
+        ctx?.signal ?? new AbortController().signal,
+        AbortSignal.timeout(60_000),
+      ]);
+
+      const result = await execInContainer(
+        containerId,
+        cmd,
+        (text) => {
+          ctx?.socket.emit("server:tool:exec:log", {
+            callId: ctx.callId,
+            text,
+          });
+        },
+        signal,
+      );
 
       console.log("Exec result output", result.output);
 
@@ -93,7 +106,7 @@ export const execCommand = defineTool({
       }
 
       return {
-        ok: true,
+        ok: !result.aborted,
         output: result.output,
       };
     } catch (err) {
@@ -182,7 +195,12 @@ export const writeFileInContainer = defineTool({
   }),
   execute: async ({ containerId, content, path }, ctx) => {
     try {
-      const result = await writeContainerFile(containerId, content, path);
+      const result = await writeContainerFile(
+        containerId,
+        content,
+        path,
+        ctx?.signal,
+      );
 
       ctx?.socket.emit("server:file:changes", {
         path: result.path,
@@ -214,9 +232,9 @@ export const readFileInContainer = defineTool({
         "File path that starts with /workspace/ so it reads the file inside the workspace",
       ),
   }),
-  execute: async ({ containerId, path }) => {
+  execute: async ({ containerId, path }, ctx) => {
     try {
-      const content = await readContainerFile(containerId, path);
+      const content = await readContainerFile(containerId, path, ctx?.signal);
       return {
         ok: true,
         output: content,
