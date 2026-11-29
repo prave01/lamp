@@ -66,7 +66,33 @@ export const createAgentContainer = defineTool({
 
 export const execCommand = defineTool({
   name: "execCommand",
-  description: "Execute the command that you want to run inside the container",
+  description: `Execute the command that you want to run inside the container.
+
+Foreground commands are cut off after 60 seconds: you get back whatever
+output was produced so far plus a "[Aborted or timed out...]" note, but the
+process itself is NOT killed — it keeps running in the container after the
+call returns.
+
+This matters for anything long-running or that opens a port (dev servers,
+watchers, etc.):
+- Before starting or retrying one of these, check whether an old one is
+  still around first (e.g. "ps aux | grep <name>"), otherwise the new
+  process can collide on the same port as the still-running old one
+  (especially with --strictPort).
+- Don't just run a dev server in the foreground and wait — that burns the
+  full 60 seconds for nothing every time. Run setup synchronously, then
+  background only the final long-running step inside a subshell, e.g.
+  ["sh", "-c", "npm install && ( nohup npm run dev > /workspace/<app>/dev.log 2>&1 & )"].
+  Don't background a whole "a && b && c" chain with one trailing "&" — that
+  backgrounds all of it, so a never-exiting last step keeps the call from
+  returning. There's no "disown" here (busybox sh, not bash).
+- Put the log file under /workspace/, not /tmp/ — reading it back requires
+  readFileInContainer, which can't see outside /workspace.
+- "pkill -f <pattern>" matches every process's full command line, including
+  the shell waiting on the pkill call itself if that pattern text appears
+  anywhere later in the same "&&" chain — it can kill its own parent and
+  abort everything after it. Run it alone, as the only command in its own
+  call.`,
   inputSchema: z.object({
     containerId: z.string().describe("Id of the container"),
     cmd: z.array(z.string()).describe("Array of command"),
