@@ -1,8 +1,3 @@
-import { Hono } from "hono";
-import { getConfig, validateENVs } from "./config";
-import { checkDatabaseConnection, db } from "./db";
-import { Server } from "socket.io";
-import { Server as BunEngine } from "@socket.io/bun-engine";
 import {
   createSessionSchema,
   listFilesSchema,
@@ -10,24 +5,29 @@ import {
   type ClientToServerEvents,
   type ServerToClientEvents,
 } from "@repo/shared";
-import { generateText, pending, runLoop } from "./llm/llm.openai";
-import z, { parse } from "zod";
-import { sessionTable } from "./db/db.schema";
-import { DbContext } from "./llm/context/db.context";
+import { Server as BunEngine } from "@socket.io/bun-engine";
+import { eq } from "drizzle-orm";
+import { Hono } from "hono";
+import path from "node:path";
 import OpenAI from "openai";
+import { Server } from "socket.io";
+import z from "zod";
+import { getConfig, validateENVs } from "./config";
+import { checkDatabaseConnection, db } from "./db";
+import { sessionTable } from "./db/db.schema";
 import {
+  getContainersBySessionId,
   getSession,
-  getSessionContainers,
   listSessionMessages,
   listSessions,
 } from "./libs/db";
-import { eq } from "drizzle-orm";
-import { startDockerEventListener } from "./sandbox/container/container.helpers";
+import { DbContext } from "./llm/context/db.context";
+import { generateText, pending, runLoop } from "./llm/llm.openai";
 import {
   listFiles,
   readContainerFile,
 } from "./sandbox/container/container.docker";
-import path from "node:path";
+import { startDockerEventListener } from "./sandbox/container/container.helpers";
 
 const app = new Hono();
 
@@ -38,8 +38,10 @@ const SYSTEM_PROMPT = `You are a coding agent. You operate inside sandboxed Dock
 - createSandbox({ sessionId }) — creates this session's Docker network. Returns a sandboxId. Requires user approval (HITL).
 - createAgentContainer({ sandboxId, name, isAgentLooking }) — creates one container in that sandbox. Does NOT require approval, so don't create one speculatively — check listSessionContainers first and reuse an existing container for a job it can already do. Returns { containerId, name }.
 - listSessionAgents({ sessionId }) / listSessionContainers({ sessionId }) — list containers already created for this session.
+- listSandboxContainers({ sandboxId }) — list the containers (and their containerId) running inside one sandbox/network. Use this to find the containerId to pass to removeAgentContainer.
 - execCommand({ containerId, cmd }) — runs cmd, an argv array, inside the container. Requires user approval (HITL) every time. There is no shell unless you provide one: use ["sh", "-c", "<script>"] for pipes, &&, redirection, or background jobs.
 - readFileInContainer({ containerId, path }) / writeFileInContainer({ containerId, content, path }) — read or fully overwrite a file. Paths must start with /workspace/ — there is no tool that reaches outside it, and no partial-edit tool: writeFileInContainer replaces the whole file, so read first when changing part of an existing one.
+- removeAgentContainer({ containerId }) — stops and removes a container. If it was the last one in its sandbox, the sandbox/network is removed too. Destructive and irreversible. Requires user approval (HITL) every time, but that popup is not enough on its own: before calling this, explicitly ask the user in chat to double-check and confirm which container (name/job, not just its id) they want removed, and that it's fine if its sandbox goes with it — only call the tool once they've clearly said yes.
 
 Never invent a sessionId, sandboxId, containerId, or name — only use values a tool actually returned.
 
@@ -219,7 +221,7 @@ io.on("connection", async (socket) => {
   });
 
   socket.on("client:session:containers", async ({ sessionId }) => {
-    const containers = await getSessionContainers(sessionId);
+    const containers = await getContainersBySessionId(sessionId);
 
     // No sandbox yet is a normal state (the agent hasn't created one), not
     // an error — unlike a session that doesn't exist at all.

@@ -5,7 +5,7 @@ import { pending } from "../llm.openai";
 import { ClientToServerEvents, ServerToClientEvents } from "@repo/shared";
 import { createSandbox } from "./sandbox_tools/tools";
 import { getUserFocusingSession } from "./session_tools/tools.session";
-import { execCommand } from "./container_tools/tools";
+import { execCommand, removeAgentContainer } from "./container_tools/tools";
 
 export const ToolResolver = (
   list: Array<keyof typeof ToolRegistry>,
@@ -129,4 +129,5 @@ export const NEEDS_APPROVAL = new Set([
   createSandbox.name,
   getUserFocusingSession.name,
   execCommand.name,
+  removeAgentContainer.name,
 ]);

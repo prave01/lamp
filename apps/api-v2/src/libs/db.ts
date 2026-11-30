@@ -45,18 +45,26 @@ export const getAgent = async (id: string) => {
   });
 };
 
-export const getSessionContainers = async (sessionId: string) => {
-  const sandbox = await db.query.sandboxTable.findFirst({
+export const getSandboxBySessionId = async (sessionId: string) => {
+  return await db.query.sandboxTable.findFirst({
     where: {
       sessionId,
     },
   });
+};
+
+export const getContainersBySandboxId = async (sandboxId: string) => {
+  return await db.query.agentContainerTable.findMany({
+    where: {
+      sandboxId,
+    },
+  });
+};
+
+export const getContainersBySessionId = async (sessionId: string) => {
+  const sandbox = await getSandboxBySessionId(sessionId);
 
   if (!sandbox) return null;
 
-  return await db.query.agentContainerTable.findMany({
-    where: {
-      sandboxId: sandbox.id,
-    },
-  });
+  return await getContainersBySandboxId(sandbox.id);
 };

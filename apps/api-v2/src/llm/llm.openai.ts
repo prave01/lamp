@@ -56,6 +56,8 @@ export const runLoop = async (
     "execCommand",
     "listSessionAgents",
     "listSessionContainers",
+    "listSandboxContainers",
+    "removeAgentContainer",
     "readFileInContainer",
     "writeFileInContainer",
   ]);

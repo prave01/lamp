@@ -1,9 +1,11 @@
 import {
   createAgentContainer,
   execCommand,
+  listSandboxContainers,
   listSessionAgents,
   listSessionContainers,
   readFileInContainer,
+  removeAgentContainer,
   writeFileInContainer,
 } from "./container_tools/tools";
 import { createSandbox } from "./sandbox_tools/tools";
@@ -16,6 +18,8 @@ export const ToolRegistry = {
   execCommand,
   listSessionAgents,
   listSessionContainers,
+  listSandboxContainers,
+  removeAgentContainer,
   readFileInContainer,
   writeFileInContainer,
 };
@@ -28,6 +32,8 @@ export const allowedList: Record<keyof typeof ToolRegistry, "core" | "false"> =
     execCommand: "core",
     listSessionAgents: "core",
     listSessionContainers: "core",
+    listSandboxContainers: "core",
+    removeAgentContainer: "core",
     readFileInContainer: "core",
     writeFileInContainer: "core",
   };

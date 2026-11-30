@@ -1,19 +1,23 @@
+import z from "zod";
+import { portKey } from "../../../constants";
 import { db } from "../../../db";
 import { agentContainerTable } from "../../../db/db.schema";
 import {
+  getContainersBySandboxId,
+  getContainersBySessionId,
+} from "../../../libs/db";
+import {
   createContainer,
   execInContainer,
-  writeContainerFile,
   readContainerFile,
+  removeContainer,
+  writeContainerFile,
 } from "../../../sandbox/container/container.docker";
-import { defineTool } from "../tools.helpers";
-import z from "zod";
 import {
   ContainerError,
   errMessage,
 } from "../../../sandbox/container/container.helpers";
-import { getSessionContainers } from "../../../libs/db";
-import { portKey } from "../../../constants";
+import { defineTool } from "../tools.helpers";
 
 export const createAgentContainer = defineTool({
   name: "createAgentContainer",
@@ -171,7 +175,7 @@ export const listSessionAgents = defineTool({
       ),
   }),
   execute: async ({ sessionId }) => {
-    const containers = await getSessionContainers(sessionId);
+    const containers = await getContainersBySessionId(sessionId);
 
     if (!containers) {
       return {
@@ -199,7 +203,7 @@ export const listSessionContainers = defineTool({
       ),
   }),
   execute: async ({ sessionId }) => {
-    const containers = await getSessionContainers(sessionId);
+    const containers = await getContainersBySessionId(sessionId);
 
     if (!containers) {
       return {
@@ -212,6 +216,48 @@ export const listSessionContainers = defineTool({
       ok: true,
       output: JSON.stringify(containers),
     };
+  },
+});
+
+export const listSandboxContainers = defineTool({
+  name: "listSandboxContainers",
+  description:
+    "Lists all the containers (and their containerId) running inside a sandbox/network. Use this before removeAgentContainer to find the containerId to remove.",
+  inputSchema: z.object({
+    sandboxId: z
+      .string()
+      .describe("Pass the sandboxId to list the containers running in it"),
+  }),
+  execute: async ({ sandboxId }) => {
+    const containers = await getContainersBySandboxId(sandboxId);
+
+    return {
+      ok: true,
+      output: JSON.stringify(containers),
+    };
+  },
+});
+
+export const removeAgentContainer = defineTool({
+  name: "removeAgentContainer",
+  description:
+    "Stops and removes a container by its containerId. If that was the last container in its sandbox, the sandbox/network is removed too. Destructive and irreversible — requires user approval (HITL) every time.",
+  inputSchema: z.object({
+    containerId: z.string().describe("Id of the container to remove"),
+  }),
+  execute: async ({ containerId }) => {
+    try {
+      const result = await removeContainer(containerId);
+      return {
+        ok: true,
+        output: JSON.stringify(result),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        output: errMessage(err),
+      };
+    }
   },
 });
 

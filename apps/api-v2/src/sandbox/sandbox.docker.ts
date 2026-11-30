@@ -1,7 +1,8 @@
+import { eq } from "drizzle-orm";
+import { docker } from ".";
+import { sandboxTable } from "../db/db.schema";
 import { db } from "../db/index";
 import { getSession } from "../libs/db";
-import { sandboxTable } from "../db/db.schema";
-import { docker } from ".";
 
 export const createSandboxNetwork = async (sessionId: string) => {
   try {
@@ -50,6 +51,15 @@ export const createSandboxNetwork = async (sessionId: string) => {
   }
 };
 
+// Removes the sandbox's Docker network and its DB row. Call once the
+// sandbox's last container has been removed — the network can't be removed
+// while a container is still attached to it.
 export const removeSandboxNetwork = async (sandboxId: string) => {
-  await docker.getNetwork(sandboxId).remove(); // container must be removed first
+  try {
+    await docker.getNetwork(sandboxId).remove();
+  } catch (err: any) {
+    if (err.statusCode !== 404) throw err; // 404 = already gone, treat as success
+  }
+
+  await db.delete(sandboxTable).where(eq(sandboxTable.id, sandboxId));
 };

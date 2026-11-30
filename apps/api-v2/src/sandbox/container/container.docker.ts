@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { docker } from "..";
 import type Dockerode from "dockerode";
 import path from "node:path";
@@ -9,6 +10,10 @@ import {
 } from "./container.helpers";
 import { PassThrough } from "node:stream";
 import { IGNORED, portKey, WORKSPACE } from "../../constants";
+import { db } from "../../db";
+import { agentContainerTable } from "../../db/db.schema";
+import { getAgent, getContainersBySandboxId } from "../../libs/db";
+import { removeSandboxNetwork } from "../sandbox.docker";
 
 export const createContainer = async (
   sandboxId: string,
@@ -35,6 +40,34 @@ export const createContainer = async (
   });
 
   return container;
+};
+
+// Stops and removes one container, then — if that emptied its sandbox —
+// removes the sandbox's Docker network and DB row too.
+export const removeContainer = async (containerId: string) => {
+  const agent = await getAgent(containerId);
+  if (!agent) {
+    throw new ContainerError(`No agent container found for: ${containerId}`);
+  }
+
+  try {
+    await docker.getContainer(containerId).remove({ force: true, v: true });
+  } catch (err: any) {
+    if (err.statusCode !== 404) throw err; // 404 = already gone, treat as success
+  }
+
+  await db
+    .delete(agentContainerTable)
+    .where(eq(agentContainerTable.id, containerId));
+
+  const remaining = await getContainersBySandboxId(agent.sandboxId);
+  const sandboxRemoved = remaining.length === 0;
+
+  if (sandboxRemoved) {
+    await removeSandboxNetwork(agent.sandboxId);
+  }
+
+  return { containerId, sandboxId: agent.sandboxId, sandboxRemoved };
 };
 
 export const execInContainer = async (
