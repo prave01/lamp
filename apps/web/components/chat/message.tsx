@@ -130,6 +130,28 @@ export function ApprovalRequest({
   );
 }
 
+// Tracks whether an element's content exceeds its (capped) box, so an expand
+// button can be shown only when there's actually more to see. Re-checks on
+// resize, since wrapping (and so overflow) depends on the box's width too.
+function useOverflow<T extends HTMLElement>(dep: unknown) {
+  const ref = React.useRef<T>(null);
+  const [overflowing, setOverflowing] = React.useState(false);
+
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const check = () => setOverflowing(el.scrollHeight > el.clientHeight + 1);
+    check();
+
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [dep]);
+
+  return [ref, overflowing] as const;
+}
+
 export function ToolCall({
   name,
   args,
@@ -146,17 +168,21 @@ export function ToolCall({
   /** Shown as a "Stop" button next to the status while the call is running. */
   onStop?: () => void;
 }) {
-  const [expanded, setExpanded] = React.useState(false);
   const text = output || logs;
 
+  const [argsRef, argsOverflowing] = useOverflow<HTMLPreElement>(args);
+  const [expandedArgs, setExpandedArgs] = React.useState(false);
+
+  const [outputRef, outputOverflowing] = useOverflow<HTMLPreElement>(text);
+  const [expandedOutput, setExpandedOutput] = React.useState(false);
+
   // Follow the tail as logs stream in, unless the reader has scrolled up.
-  const scrollRef = React.useRef<HTMLPreElement>(null);
   const stick = React.useRef(true);
 
   React.useEffect(() => {
-    const el = scrollRef.current;
+    const el = outputRef.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [text]);
+  }, [text, outputRef]);
 
   return (
     <div className="overflow-hidden rounded-lg border bg-background">
@@ -186,43 +212,81 @@ export function ToolCall({
           ) : null}
         </div>
       </div>
-      <pre className="overflow-hidden px-3 py-2 break-words whitespace-pre-wrap text-foreground">
-        {args}
-      </pre>
+
+      <div className="relative">
+        <pre
+          ref={argsRef}
+          className={cn(
+            "max-h-64 overflow-x-hidden overflow-y-auto px-3 py-2 break-words whitespace-pre-wrap text-foreground",
+            argsOverflowing && "pr-9",
+          )}
+        >
+          {args}
+        </pre>
+        {argsOverflowing ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute top-1.5 right-1.5 size-6 text-muted-foreground hover:text-foreground"
+            aria-label="Expand input"
+            onClick={() => setExpandedArgs(true)}
+          >
+            <Maximize2 className="size-3.5" />
+          </Button>
+        ) : null}
+      </div>
+
       {text ? (
         <div className="relative border-t">
           <pre
-            ref={scrollRef}
+            ref={outputRef}
             onScroll={(e) => {
               const el = e.currentTarget;
               stick.current =
                 el.scrollHeight - el.scrollTop - el.clientHeight < 24;
             }}
             className={cn(
-              "max-h-64 overflow-x-hidden overflow-y-auto px-3 py-2 pr-9 break-words whitespace-pre-wrap text-foreground",
+              "max-h-64 overflow-x-hidden overflow-y-auto px-3 py-2 break-words whitespace-pre-wrap text-foreground",
+              outputOverflowing && "pr-9",
               status === "error" ? "bg-signal-error-soft" : "bg-signal-sandbox-soft",
             )}
           >
             {text}
           </pre>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute top-1.5 right-1.5 size-6 text-muted-foreground hover:text-foreground"
-            aria-label="Expand output"
-            onClick={() => setExpanded(true)}
-          >
-            <Maximize2 className="size-3.5" />
-          </Button>
+          {outputOverflowing ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute top-1.5 right-1.5 size-6 text-muted-foreground hover:text-foreground"
+              aria-label="Expand output"
+              onClick={() => setExpandedOutput(true)}
+            >
+              <Maximize2 className="size-3.5" />
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
-      <Dialog open={expanded} onOpenChange={setExpanded}>
+      <Dialog open={expandedArgs} onOpenChange={setExpandedArgs}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-mono text-sm font-normal">
               <Wrench className="size-3.5 shrink-0" />
-              {name}
+              {name} input
+            </DialogTitle>
+          </DialogHeader>
+          <pre className="max-h-[70vh] overflow-x-hidden overflow-y-auto rounded-md border bg-background px-3 py-2 break-words whitespace-pre-wrap text-foreground">
+            {args}
+          </pre>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={expandedOutput} onOpenChange={setExpandedOutput}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-mono text-sm font-normal">
+              <Wrench className="size-3.5 shrink-0" />
+              {name} output
             </DialogTitle>
           </DialogHeader>
           <pre className="max-h-[70vh] overflow-x-hidden overflow-y-auto rounded-md border bg-background px-3 py-2 break-words whitespace-pre-wrap text-foreground">
