@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,19 +9,24 @@ import { Textarea } from "@/components/ui/textarea";
 /*
  * The field and the send key share one bordered container so the focus ring
  * wraps both. The textarea grows with its content (field-sizing) up to 12rem.
- * Enter sends, Shift+Enter adds a line.
+ * Enter sends, Shift+Enter adds a line. While a response is generating, the
+ * send key becomes a stop key in the same spot.
  */
 export function Composer({
   onSend,
   disabled = false,
+  generating = false,
+  onStop,
   placeholder = "Message the agent",
 }: {
   onSend: (text: string) => void;
   disabled?: boolean;
+  generating?: boolean;
+  onStop?: () => void;
   placeholder?: string;
 }) {
   const [value, setValue] = React.useState("");
-  const canSend = !disabled && value.trim().length > 0;
+  const canSend = !disabled && !generating && value.trim().length > 0;
 
   function submit() {
     if (!canSend) return;
@@ -52,15 +57,28 @@ export function Composer({
         }}
         className="max-h-48 min-h-9 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 shadow-none focus-visible:ring-0 dark:bg-transparent"
       />
-      <Button
-        type="submit"
-        size="icon"
-        className="size-9 shrink-0"
-        aria-label="Send message"
-        disabled={!canSend}
-      >
-        <ArrowUp />
-      </Button>
+      {generating ? (
+        <Button
+          type="button"
+          size="icon"
+          variant="secondary"
+          className="size-9 shrink-0"
+          aria-label="Stop generating"
+          onClick={onStop}
+        >
+          <Square className="size-3.5 fill-current" />
+        </Button>
+      ) : (
+        <Button
+          type="submit"
+          size="icon"
+          className="size-9 shrink-0"
+          aria-label="Send message"
+          disabled={!canSend}
+        >
+          <ArrowUp />
+        </Button>
+      )}
     </form>
   );
 }

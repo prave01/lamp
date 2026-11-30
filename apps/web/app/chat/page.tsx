@@ -194,7 +194,9 @@ export default function ChatPage() {
 
           <Composer
             onSend={send}
-            disabled={busy || loading || !connected}
+            disabled={loading || !connected}
+            generating={busy}
+            onStop={stopExec}
             placeholder={
               connected ? "Message the agent" : "Connecting to the server…"
             }

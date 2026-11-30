@@ -1,10 +1,25 @@
 "use client";
 
 import * as React from "react";
-import { Bot, Check, Copy, ShieldQuestion, Square, Wrench, X } from "lucide-react";
+import {
+  Bot,
+  Check,
+  Copy,
+  Maximize2,
+  ShieldQuestion,
+  Square,
+  Wrench,
+  X,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 /*
@@ -97,7 +112,7 @@ export function ApprovalRequest({
         {description ? (
           <p className="text-muted-foreground">{description}</p>
         ) : null}
-        <pre className="overflow-x-auto rounded-md border bg-background px-3 py-2">
+        <pre className="overflow-hidden rounded-md border bg-background px-3 py-2 break-words whitespace-pre-wrap">
           {args}
         </pre>
       </div>
@@ -131,6 +146,18 @@ export function ToolCall({
   /** Shown as a "Stop" button next to the status while the call is running. */
   onStop?: () => void;
 }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const text = output || logs;
+
+  // Follow the tail as logs stream in, unless the reader has scrolled up.
+  const scrollRef = React.useRef<HTMLPreElement>(null);
+  const stick = React.useRef(true);
+
+  React.useEffect(() => {
+    const el = scrollRef.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [text]);
+
   return (
     <div className="overflow-hidden rounded-lg border bg-background">
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
@@ -159,17 +186,50 @@ export function ToolCall({
           ) : null}
         </div>
       </div>
-      <pre className="overflow-x-auto px-3 py-2 text-foreground">{args}</pre>
-      {output || logs ? (
-        <pre
-          className={cn(
-            "overflow-x-auto border-t px-3 py-2 text-foreground",
-            status === "error" ? "bg-signal-error-soft" : "bg-signal-sandbox-soft",
-          )}
-        >
-          {output || logs}
-        </pre>
+      <pre className="overflow-hidden px-3 py-2 break-words whitespace-pre-wrap text-foreground">
+        {args}
+      </pre>
+      {text ? (
+        <div className="relative border-t">
+          <pre
+            ref={scrollRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              stick.current =
+                el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+            }}
+            className={cn(
+              "max-h-64 overflow-x-hidden overflow-y-auto px-3 py-2 pr-9 break-words whitespace-pre-wrap text-foreground",
+              status === "error" ? "bg-signal-error-soft" : "bg-signal-sandbox-soft",
+            )}
+          >
+            {text}
+          </pre>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute top-1.5 right-1.5 size-6 text-muted-foreground hover:text-foreground"
+            aria-label="Expand output"
+            onClick={() => setExpanded(true)}
+          >
+            <Maximize2 className="size-3.5" />
+          </Button>
+        </div>
       ) : null}
+
+      <Dialog open={expanded} onOpenChange={setExpanded}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-mono text-sm font-normal">
+              <Wrench className="size-3.5 shrink-0" />
+              {name}
+            </DialogTitle>
+          </DialogHeader>
+          <pre className="max-h-[70vh] overflow-x-hidden overflow-y-auto rounded-md border bg-background px-3 py-2 break-words whitespace-pre-wrap text-foreground">
+            {text}
+          </pre>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

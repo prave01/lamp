@@ -177,7 +177,7 @@ io.on("connection", async (socket) => {
       await runLoop(
         query,
         SYSTEM_PROMPT,
-        "openai/gpt-6.2-astra",
+        "openai/gpt-6-luna-pro",
         new DbContext(session.id),
         socket,
         (event: OpenAI.Responses.ResponseStreamEvent) => {
