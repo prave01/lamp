@@ -13,6 +13,7 @@ import {
   errMessage,
 } from "../../../sandbox/container/container.helpers";
 import { getSessionContainers } from "../../../libs/db";
+import { portKey } from "../../../constants";
 
 export const createAgentContainer = defineTool({
   name: "createAgentContainer",
@@ -47,9 +48,16 @@ export const createAgentContainer = defineTool({
         status: "created",
       });
 
+      const info = await container.inspect();
+      const hostPort = Number(
+        info.NetworkSettings.Ports[portKey]?.[0]?.HostPort,
+      );
+      if (!hostPort) throw new Error("Docker did not assign a host port");
+
       const output = JSON.stringify({
         containerId: container.id,
         name,
+        hostPort,
       });
 
       return { ok: true, output };

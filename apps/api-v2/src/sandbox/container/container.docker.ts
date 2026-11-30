@@ -8,7 +8,7 @@ import {
   resolveInWorkspace,
 } from "./container.helpers";
 import { PassThrough } from "node:stream";
-import { IGNORED, WORKSPACE } from "../../constants";
+import { IGNORED, portKey, WORKSPACE } from "../../constants";
 
 export const createContainer = async (
   sandboxId: string,
@@ -23,18 +23,16 @@ export const createContainer = async (
     WorkingDir: "/workspace/",
     Cmd: ["sleep", "infinity"],
     Tty: true,
-    ExposedPorts: { "3002/tcp": {} },
+    ExposedPorts: { [portKey]: {} },
     HostConfig: {
       NetworkMode: sandboxId,
       Memory: 1024 * 1024 * 1024, // 512MB
       NanoCpus: 2 * 1e9, // 2 CPU
       PortBindings: {
-        "3000/tcp": [{ HostIp: "127.0.0.1", HostPort: "3002" }],
+        [portKey]: [{ HostPort: "" }],
       },
     },
   });
-
-  console.log("Container created", container.id);
 
   return container;
 };

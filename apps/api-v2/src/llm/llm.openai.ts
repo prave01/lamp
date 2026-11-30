@@ -10,6 +10,7 @@ import { ZodType } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
 import { ToolRegistry } from "./tools/tools.registry";
 import { Socket } from "socket.io";
+import { repairDanglingToolCalls } from "../libs/llm";
 
 const config = getConfig("openai");
 
@@ -45,6 +46,8 @@ export const runLoop = async (
       role: "system",
     },
   });
+
+  await repairDanglingToolCalls(dbCtx.sessionId);
 
   const tools = ToolResolver([
     "createSandbox",

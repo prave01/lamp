@@ -9,3 +9,7 @@ export const IGNORED = new Set([
 ]);
 
 export const WORKSPACE = "/workspace";
+
+// docker - createContainer config
+export const containerPort = 3000;
+export const portKey = `${containerPort}/tcp`;

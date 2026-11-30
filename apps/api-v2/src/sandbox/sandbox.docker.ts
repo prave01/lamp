@@ -5,7 +5,7 @@ import { docker } from ".";
 
 export const createSandboxNetwork = async (sessionId: string) => {
   try {
-    const session = getSession(sessionId);
+    const session = await getSession(sessionId);
 
     if (!session) {
       throw new Error(`No session found for ${sessionId}`);
