@@ -70,6 +70,24 @@ export const removeContainer = async (containerId: string) => {
   return { containerId, sandboxId: agent.sandboxId, sandboxRemoved };
 };
 
+// Stops a running container in place — the container, its filesystem and
+// its sandbox network are left untouched. Use removeContainer to delete it.
+export const stopContainer = async (containerId: string) => {
+  const agent = await getAgent(containerId);
+  if (!agent) {
+    throw new ContainerError(`No agent container found for: ${containerId}`);
+  }
+
+  try {
+    await docker.getContainer(containerId).stop();
+  } catch (err: any) {
+    // 304 = already stopped, 404 = already gone; treat both as success.
+    if (err.statusCode !== 304 && err.statusCode !== 404) throw err;
+  }
+
+  return { containerId };
+};
+
 export const execInContainer = async (
   id: string,
   cmd: string[],

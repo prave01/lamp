@@ -11,6 +11,7 @@ import {
   execInContainer,
   readContainerFile,
   removeContainer,
+  stopContainer,
   writeContainerFile,
 } from "../../../sandbox/container/container.docker";
 import {
@@ -235,6 +236,29 @@ export const listSandboxContainers = defineTool({
       ok: true,
       output: JSON.stringify(containers),
     };
+  },
+});
+
+export const stopAgentContainer = defineTool({
+  name: "stopAgentContainer",
+  description:
+    "Stops a running container without removing it. Its filesystem and its sandbox/network are left in place, so it stays around for listSandboxContainers/listSessionContainers and can be targeted again later (e.g. with removeAgentContainer). Not destructive, no approval needed.",
+  inputSchema: z.object({
+    containerId: z.string().describe("Id of the container to stop"),
+  }),
+  execute: async ({ containerId }) => {
+    try {
+      const result = await stopContainer(containerId);
+      return {
+        ok: true,
+        output: JSON.stringify(result),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        output: errMessage(err),
+      };
+    }
   },
 });
 
