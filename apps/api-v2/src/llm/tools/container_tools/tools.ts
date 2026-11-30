@@ -11,6 +11,7 @@ import {
   execInContainer,
   readContainerFile,
   removeContainer,
+  startContainer,
   stopContainer,
   writeContainerFile,
 } from "../../../sandbox/container/container.docker";
@@ -236,6 +237,29 @@ export const listSandboxContainers = defineTool({
       ok: true,
       output: JSON.stringify(containers),
     };
+  },
+});
+
+export const startAgentContainer = defineTool({
+  name: "startAgentContainer",
+  description:
+    "Starts a container that was previously stopped (e.g. with stopAgentContainer). Not destructive, no approval needed.",
+  inputSchema: z.object({
+    containerId: z.string().describe("Id of the container to start"),
+  }),
+  execute: async ({ containerId }) => {
+    try {
+      const result = await startContainer(containerId);
+      return {
+        ok: true,
+        output: JSON.stringify(result),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        output: errMessage(err),
+      };
+    }
   },
 });
 

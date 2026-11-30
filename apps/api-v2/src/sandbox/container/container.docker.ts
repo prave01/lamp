@@ -42,6 +42,22 @@ export const createContainer = async (
   return container;
 };
 
+// Starts a container that was previously stopped (e.g. via stopContainer).
+export const startContainer = async (containerId: string) => {
+  const agent = await getAgent(containerId);
+  if (!agent) {
+    throw new ContainerError(`No agent container found for: ${containerId}`);
+  }
+
+  try {
+    await docker.getContainer(containerId).start();
+  } catch (err: any) {
+    if (err.statusCode !== 304) throw err; // 304 = already running, treat as success
+  }
+
+  return { containerId };
+};
+
 // Stops and removes one container, then — if that emptied its sandbox —
 // removes the sandbox's Docker network and DB row too.
 export const removeContainer = async (containerId: string) => {
