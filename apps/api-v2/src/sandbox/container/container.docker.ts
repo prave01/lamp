@@ -9,7 +9,7 @@ import {
   resolveInWorkspace,
 } from "./container.helpers";
 import { PassThrough } from "node:stream";
-import { IGNORED, portKey, WORKSPACE } from "../../constants";
+import { ALLOWED_IMAGES, IGNORED, portKey, WORKSPACE } from "../../constants";
 import { db } from "../../db";
 import { containerTable } from "../../db/db.schema";
 import { getAgent, getContainersBySandboxId } from "../../libs/db";
@@ -271,4 +271,16 @@ export const listFiles = async (id: string, dir: string = WORKSPACE) => {
         : { name: line, type: "file" as const },
     )
     .filter((e) => !IGNORED.has(e.name));
+};
+
+const listPulledTags = async () => {
+  const images = await docker.listImages();
+  return images
+    .flatMap((i) => i.RepoTags ?? [])
+    .filter((t) => t !== "<none>:<none>");
+};
+
+export const getAvailableImages = async () => {
+  const pulled = new Set(await listPulledTags());
+  return ALLOWED_IMAGES.filter((i) => pulled.has(i));
 };
