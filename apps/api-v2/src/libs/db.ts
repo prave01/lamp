@@ -38,7 +38,7 @@ export const getSession = async (sessionId: string) => {
 };
 
 export const getAgent = async (id: string) => {
-  return await db.query.agentContainerTable.findFirst({
+  return await db.query.containerTable.findFirst({
     where: {
       id,
     },
@@ -54,7 +54,7 @@ export const getSandboxBySessionId = async (sessionId: string) => {
 };
 
 export const getContainersBySandboxId = async (sandboxId: string) => {
-  return await db.query.agentContainerTable.findMany({
+  return await db.query.containerTable.findMany({
     where: {
       sandboxId,
     },

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { docker } from "..";
 import { db } from "../../db";
-import { agentContainerTable } from "../../db/db.schema";
+import { containerTable } from "../../db/db.schema";
 import { getAgent } from "../../libs/db";
 import type { ContainerEvent } from "./container.types";
 import path from "node:path";
@@ -26,9 +26,9 @@ export const startDockerEventListener = async () => {
 
     if (agent)
       await db
-        .update(agentContainerTable)
+        .update(containerTable)
         .set({ status: data.Action })
-        .where(eq(agentContainerTable.id, data.Actor.ID));
+        .where(eq(containerTable.id, data.Actor.ID));
   });
 };
 

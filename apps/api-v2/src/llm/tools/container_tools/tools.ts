@@ -1,7 +1,7 @@
 import z from "zod";
 import { portKey } from "../../../constants";
 import { db } from "../../../db";
-import { agentContainerTable } from "../../../db/db.schema";
+import { containerTable } from "../../../db/db.schema";
 import {
   getContainersBySandboxId,
   getContainersBySessionId,
@@ -42,7 +42,7 @@ export const createAgentContainer = defineTool({
 
     try {
       await db
-        .insert(agentContainerTable)
+        .insert(containerTable)
         .values({ id: container.id, sandboxId, name });
 
       await container.start();

@@ -18,6 +18,11 @@ export const sessionFocusEnum = pgEnum("session_focus", ["active", "idle"]);
 
 export const sandboxStatusEnum = pgEnum("sandbox_status", ["running", "idle"]);
 
+export const containerTypeEnum = pgEnum("conatiner_type", [
+  "agent_container",
+  "webscraping_container",
+]);
+
 // session table
 export const sessionTable = pgTable("sessions", {
   id: uuid().primaryKey().defaultRandom(),
@@ -56,6 +61,7 @@ export const sandboxTable = pgTable("sandboxes", {
   id: text().primaryKey().notNull(),
   sessionId: uuid()
     .notNull()
+    .notNull()
     .references(() => sessionTable.id, { onDelete: "cascade" }),
   status: sandboxStatusEnum("status").notNull().default("idle"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -66,12 +72,13 @@ export const sandboxTable = pgTable("sandboxes", {
 });
 
 // container table
-export const agentContainerTable = pgTable("agents", {
+export const containerTable = pgTable("container", {
   id: text().primaryKey(),
-  sandboxId: text()
+  sandboxId: text("sandbox")
     .notNull()
     .references(() => sandboxTable.id, { onDelete: "cascade" }),
   name: text("agent_name").notNull(),
+  type: containerTypeEnum("type").default("agent_container").notNull(),
   status: text("status"),
 });
 
@@ -81,7 +88,7 @@ export const relations = defineRelations(
     sessionTable,
     messageTable,
     sandboxTable,
-    agentContainerTable,
+    containerTable,
   },
   (r) => ({
     sessionTable: {
@@ -95,9 +102,9 @@ export const relations = defineRelations(
         from: r.sandboxTable.sessionId,
         to: r.sessionTable.id,
       }),
-      containers: r.many.agentContainerTable({
+      containers: r.many.containerTable({
         from: r.sandboxTable.id,
-        to: r.agentContainerTable.sandboxId,
+        to: r.containerTable.sandboxId,
       }),
     },
   }),

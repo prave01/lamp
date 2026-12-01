@@ -11,7 +11,7 @@ import {
 import { PassThrough } from "node:stream";
 import { IGNORED, portKey, WORKSPACE } from "../../constants";
 import { db } from "../../db";
-import { agentContainerTable } from "../../db/db.schema";
+import { containerTable } from "../../db/db.schema";
 import { getAgent, getContainersBySandboxId } from "../../libs/db";
 import { removeSandboxNetwork } from "../sandbox.docker";
 
@@ -72,9 +72,7 @@ export const removeContainer = async (containerId: string) => {
     if (err.statusCode !== 404) throw err; // 404 = already gone, treat as success
   }
 
-  await db
-    .delete(agentContainerTable)
-    .where(eq(agentContainerTable.id, containerId));
+  await db.delete(containerTable).where(eq(containerTable.id, containerId));
 
   const remaining = await getContainersBySandboxId(agent.sandboxId);
   const sandboxRemoved = remaining.length === 0;
