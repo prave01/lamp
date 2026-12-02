@@ -1,27 +1,37 @@
-import { eq } from "drizzle-orm";
-import { docker } from "..";
 import type Dockerode from "dockerode";
+import { eq } from "drizzle-orm";
 import path from "node:path";
+import { PassThrough } from "node:stream";
 import tar from "tar-stream";
+import { docker } from "..";
+import {
+  AGENT_IMAGES,
+  ALLOWED_IMAGES,
+  AvailableAgent,
+  AvailableAgents,
+  IGNORED,
+  portKey,
+  WORKSPACE,
+} from "../../constants";
+import { db } from "../../db";
+import { containerTable } from "../../db/db.schema";
+import { getAgent, getContainersBySandboxId } from "../../libs/db";
+import type { AllowedImage } from "../../types";
+import { removeSandboxNetwork } from "../sandbox.docker";
 import {
   ContainerError,
   getContainerOrThrow,
   resolveInWorkspace,
 } from "./container.helpers";
-import { PassThrough } from "node:stream";
-import { ALLOWED_IMAGES, IGNORED, portKey, WORKSPACE } from "../../constants";
-import { db } from "../../db";
-import { containerTable } from "../../db/db.schema";
-import { getAgent, getContainersBySandboxId } from "../../libs/db";
-import { removeSandboxNetwork } from "../sandbox.docker";
 
 export const createContainer = async (
   sandboxId: string,
   name: string,
+  image: AllowedImage,
 ): Promise<Dockerode.Container> => {
   const container = await docker.createContainer({
     name,
-    Image: `node:22-alpine`,
+    Image: image,
     Labels: {
       sandbox_id: sandboxId,
     },
@@ -273,14 +283,57 @@ export const listFiles = async (id: string, dir: string = WORKSPACE) => {
     .filter((e) => !IGNORED.has(e.name));
 };
 
-const listPulledTags = async () => {
+export async function listPulledTags(): Promise<string[]> {
   const images = await docker.listImages();
-  return images
-    .flatMap((i) => i.RepoTags ?? [])
-    .filter((t) => t !== "<none>:<none>");
-};
 
-export const getAvailableImages = async () => {
+  return images
+    .flatMap((img) => img.RepoTags ?? [])
+    .filter((tag) => tag !== "<none>:<none>");
+}
+
+export async function getAvailableImages(
+  agentName: AvailableAgent,
+): Promise<string[]> {
   const pulled = new Set(await listPulledTags());
-  return ALLOWED_IMAGES.filter((i) => pulled.has(i));
-};
+
+  return AGENT_IMAGES[agentName].filter((image) => pulled.has(image));
+}
+
+export async function assertImageAvailable(
+  agentName: AvailableAgent,
+  image: string,
+): Promise<void> {
+  const allowedImages: readonly string[] = AGENT_IMAGES[agentName];
+
+  if (!allowedImages.includes(image)) {
+    const options = allowedImages.join(", ");
+
+    throw new Error(
+      `Image "${image}" is not allowed for "${agentName}". Allowed: ${options}`,
+    );
+  }
+
+  try {
+    await docker.getImage(image).inspect();
+  } catch (error: any) {
+    if (error.statusCode === 404) {
+      throw new Error(
+        `Image "${image}" is allowed but not pulled locally. Run: docker pull ${image}`,
+      );
+    }
+
+    throw error;
+  }
+}
+
+export async function checkImagesOnStartup(): Promise<void> {
+  const pulled = new Set(await listPulledTags());
+
+  for (const [agentName, images] of Object.entries(AGENT_IMAGES)) {
+    for (const image of images) {
+      if (!pulled.has(image)) {
+        console.warn(`[images] missing on host for ${agentName}: ${image}`);
+      }
+    }
+  }
+}

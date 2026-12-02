@@ -24,6 +24,7 @@ import {
 import { DbContext } from "./llm/context/db.context";
 import { generateText, pending, runLoop } from "./llm/llm.openai";
 import {
+  checkImagesOnStartup,
   listFiles,
   readContainerFile,
 } from "./sandbox/container/container.docker";
@@ -285,6 +286,9 @@ async function bootStrap() {
 
   // docker container event stream (once per process, not per client)
   await startDockerEventListener();
+
+  // check the docker images
+  await checkImagesOnStartup();
 
   // get server config
   const serverConfig = getConfig("server");

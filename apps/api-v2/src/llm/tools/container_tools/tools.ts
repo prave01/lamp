@@ -1,5 +1,5 @@
 import z from "zod";
-import { portKey } from "../../../constants";
+import { ALLOWED_IMAGES, portKey } from "../../../constants";
 import { db } from "../../../db";
 import { containerTable } from "../../../db/db.schema";
 import {
@@ -36,9 +36,15 @@ export const createAgentContainer = defineTool({
         "Unique container name, e.g. 'agent-<agentId>'. Other containers on the same network reach it by this name.",
       ),
     isAgentLooking: z.boolean().describe("Mark this to true when you "),
+
+    image: z
+      .string()
+      .describe(
+        "Get the image list by using the available images tool and pass the image",
+      ),
   }),
-  execute: async ({ name, sandboxId }, ctx) => {
-    const container = await createContainer(sandboxId, name);
+  execute: async ({ name, sandboxId, image }, ctx) => {
+    const container = await createContainer(sandboxId, name, image);
 
     try {
       await db
