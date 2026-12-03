@@ -61,7 +61,6 @@ export const sandboxTable = pgTable("sandboxes", {
   id: text().primaryKey().notNull(),
   sessionId: uuid()
     .notNull()
-    .notNull()
     .references(() => sessionTable.id, { onDelete: "cascade" }),
   status: sandboxStatusEnum("status").notNull().default("idle"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -80,6 +79,11 @@ export const containerTable = pgTable("container", {
   name: text("agent_name").notNull(),
   type: containerTypeEnum("type").default("agent_container").notNull(),
   status: text("status"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
 });
 
 //query relations
