@@ -19,5 +19,3 @@ export const AGENT_IMAGES = {
   core: ["node:22-alpine"],
   scraper: ["my-scraper-runner:0.0.0"],
 } as const;
-
-export type AvailableAgent = keyof typeof AGENT_IMAGES;

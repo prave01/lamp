@@ -1,3 +1,3 @@
-import { ALLOWED_IMAGES } from "./constants";
+import { AGENT_IMAGES } from "./constants";
 
-export type AllowedImage = (typeof ALLOWED_IMAGES)[number];
+export type AvailableAgent = keyof typeof AGENT_IMAGES;

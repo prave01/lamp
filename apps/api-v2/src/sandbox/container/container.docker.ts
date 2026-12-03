@@ -4,19 +4,11 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import tar from "tar-stream";
 import { docker } from "..";
-import {
-  AGENT_IMAGES,
-  ALLOWED_IMAGES,
-  AvailableAgent,
-  AvailableAgents,
-  IGNORED,
-  portKey,
-  WORKSPACE,
-} from "../../constants";
+import { AGENT_IMAGES, IGNORED, portKey, WORKSPACE } from "../../constants";
 import { db } from "../../db";
 import { containerTable } from "../../db/db.schema";
 import { getAgent, getContainersBySandboxId } from "../../libs/db";
-import type { AllowedImage } from "../../types";
+import { AvailableAgent } from "../../types";
 import { removeSandboxNetwork } from "../sandbox.docker";
 import {
   ContainerError,
@@ -27,7 +19,7 @@ import {
 export const createContainer = async (
   sandboxId: string,
   name: string,
-  image: AllowedImage,
+  image: string,
 ): Promise<Dockerode.Container> => {
   const container = await docker.createContainer({
     name,
@@ -295,7 +287,6 @@ export async function getAvailableImages(
   agentName: AvailableAgent,
 ): Promise<string[]> {
   const pulled = new Set(await listPulledTags());
-
   return AGENT_IMAGES[agentName].filter((image) => pulled.has(image));
 }
 

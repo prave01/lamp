@@ -1,6 +1,7 @@
 import {
   createAgentContainer,
   execCommand,
+  getAvailableAgentImages,
   listSandboxContainers,
   listSessionAgents,
   listSessionContainers,
@@ -17,6 +18,7 @@ export const ToolRegistry = {
   createSandbox,
   getUserFocusingSession,
   createAgentContainer,
+  getAvailableAgentImages,
   execCommand,
   listSessionAgents,
   listSessionContainers,
@@ -33,6 +35,7 @@ export const allowedList: Record<keyof typeof ToolRegistry, "core" | "false"> =
     createSandbox: "core",
     getUserFocusingSession: "core",
     createAgentContainer: "core",
+    getAvailableAgentImages: "core",
     execCommand: "core",
     listSessionAgents: "core",
     listSessionContainers: "core",

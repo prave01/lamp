@@ -1,5 +1,5 @@
 import z from "zod";
-import { ALLOWED_IMAGES, portKey } from "../../../constants";
+import { portKey } from "../../../constants";
 import { db } from "../../../db";
 import { containerTable } from "../../../db/db.schema";
 import {
@@ -9,6 +9,7 @@ import {
 import {
   createContainer,
   execInContainer,
+  getAvailableImages,
   readContainerFile,
   removeContainer,
   startContainer,
@@ -20,6 +21,21 @@ import {
   errMessage,
 } from "../../../sandbox/container/container.helpers";
 import { defineTool } from "../tools.helpers";
+
+export const getAvailableAgentImages = defineTool({
+  name: "getAvailableAgentImages",
+  description:
+    "Lists the Docker images the core agent is allowed to use that are also pulled and available on this host. Call this before createAgentContainer to pick a valid image.",
+  inputSchema: z.object({}),
+  execute: async () => {
+    try {
+      const images = await getAvailableImages("core");
+      return { ok: true, output: JSON.stringify(images) };
+    } catch (err) {
+      return { ok: false, output: errMessage(err) };
+    }
+  },
+});
 
 export const createAgentContainer = defineTool({
   name: "createAgentContainer",
@@ -40,7 +56,7 @@ export const createAgentContainer = defineTool({
     image: z
       .string()
       .describe(
-        "Get the image list by using the available images tool and pass the image",
+        "Get the image list by using the getAvailableAgentImages tool and pass one of the returned images",
       ),
   }),
   execute: async ({ name, sandboxId, image }, ctx) => {
