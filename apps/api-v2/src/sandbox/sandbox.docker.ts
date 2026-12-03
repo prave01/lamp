@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { docker } from ".";
-import { sandboxTable } from "../db/db.schema";
+import { sandboxTable } from "../db/schema/core.schema";
 import { db } from "../db/index";
 import { getSession } from "../libs/db";
 

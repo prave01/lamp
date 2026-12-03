@@ -6,7 +6,7 @@ import tar from "tar-stream";
 import { docker } from "..";
 import { AGENT_IMAGES, IGNORED, portKey, WORKSPACE } from "../../constants";
 import { db } from "../../db";
-import { containerTable } from "../../db/db.schema";
+import { containerTable } from "../../db/schema/core.schema";
 import { getAgent, getContainersBySandboxId } from "../../libs/db";
 import { AvailableAgent } from "../../types";
 import { removeSandboxNetwork } from "../sandbox.docker";

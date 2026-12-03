@@ -1,4 +1,4 @@
-import { messageTable } from "../db/db.schema";
+import { messageTable } from "../db/schema/core.schema";
 import { db } from "../db/index";
 import { eq } from "drizzle-orm";
 

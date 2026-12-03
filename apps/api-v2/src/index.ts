@@ -14,7 +14,7 @@ import { Server } from "socket.io";
 import z from "zod";
 import { getConfig, validateENVs } from "./config";
 import { checkDatabaseConnection, db } from "./db";
-import { sessionTable } from "./db/db.schema";
+import { sessionTable } from "./db/schema/core.schema";
 import {
   getContainersBySessionId,
   getSession,

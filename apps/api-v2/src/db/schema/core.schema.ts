@@ -83,7 +83,7 @@ export const containerTable = pgTable("container", {
 });
 
 //query relations
-export const relations = defineRelations(
+export const coreRelations = defineRelations(
   {
     sessionTable,
     messageTable,

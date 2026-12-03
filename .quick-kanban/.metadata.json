@@ -1,1 +1,1 @@
-{"id_pool": 16, "order": {"In Progress": [16], "Done": [15], "Backlog": []}, "categories": ["Backlog", "In Progress", "Done"], "default_category": "Backlog"}
+{"id_pool": 17, "order": {"In Progress": [17], "Done": [16, 15], "Backlog": []}, "categories": ["Backlog", "In Progress", "Done"], "default_category": "Backlog"}

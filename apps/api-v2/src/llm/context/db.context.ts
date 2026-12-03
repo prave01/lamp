@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { db } from "../../db";
-import { messageTable } from "../../db/db.schema";
+import { messageTable } from "../../db/schema/core.schema";
 
 export class DbContext {
   constructor(public readonly sessionId: string) {

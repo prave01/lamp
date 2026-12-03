@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm/sql";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { relations } from "./db.schema";
 import { getConfig } from "../config";
 import { Pool } from "pg";
+import { relations } from "./schema/index";
 
 const { DATABASE_URL } = getConfig("server");
 

@@ -1,7 +1,7 @@
 import z from "zod";
 import { portKey } from "../../../constants";
 import { db } from "../../../db";
-import { containerTable } from "../../../db/db.schema";
+import { containerTable } from "../../../db/schema/core.schema";
 import {
   getContainersBySandboxId,
   getContainersBySessionId,

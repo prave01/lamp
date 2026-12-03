@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { docker } from "..";
 import { db } from "../../db";
-import { containerTable } from "../../db/db.schema";
+import { containerTable } from "../../db/schema/core.schema";
 import { getAgent } from "../../libs/db";
 import type { ContainerEvent } from "./container.types";
 import path from "node:path";
