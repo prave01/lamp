@@ -20,10 +20,12 @@ export const createContainer = async (
   sandboxId: string,
   name: string,
   image: string,
+  env?: string[],
 ): Promise<Dockerode.Container> => {
   const container = await docker.createContainer({
     name,
     Image: image,
+    Env: env,
     Labels: {
       sandbox_id: sandboxId,
     },
