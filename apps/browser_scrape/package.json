@@ -1,0 +1,23 @@
+{
+  "name": "browser_scrape",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --hot --watch src/index.ts",
+    "lint": "oxlint",
+    "check-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@repo/shared": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/bun": "latest",
+    "oxlint": "^1.88.0",
+    "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@openai/agents": "^0.23.1",
+    "openai": "^7.71.0",
+    "playwright": "^1.65.2"
+  }
+}
