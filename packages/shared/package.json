@@ -13,6 +13,7 @@
     "zod": "^4.6.5"
   },
   "exports": {
-    ".": "./src/events.ts"
+    ".": "./src/events.ts",
+    "./types": "./src/types.ts"
   }
 }
