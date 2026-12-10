@@ -397,3 +397,18 @@ export const readFileInContainer = defineTool({
     }
   },
 });
+
+// export const createScraperContainer = defineTool({
+//   name: "createScraperContainer",
+//   description: "Creates the scraping container",
+//   inputSchema: z.object({
+//     sandboxId: z
+//       .string()
+//       .describe("Pass the sandbox id of the current session"),
+//     name: z.string().describe('Name for the scraping container')
+//     image: z.string().describe('Pass the image that w')
+//   }),
+//   execute: ({ sandboxId, name }) => {
+//     const container = await createContainer(sandboxId, name, );
+//   },
+// });

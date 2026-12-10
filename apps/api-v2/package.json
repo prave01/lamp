@@ -5,6 +5,7 @@
   },
   "dependencies": {
     "@hono/bun": "^1.0.1",
+    "@openai/agents": "^0.23.1",
     "@socket.io/bun-engine": "^0.1.2",
     "@types/pg": "^8.23.1",
     "dockerode": "^5.0.1",
