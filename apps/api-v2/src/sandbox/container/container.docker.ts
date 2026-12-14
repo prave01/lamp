@@ -47,6 +47,37 @@ export const createContainer = async (
   return container;
 };
 
+// Creates a container in the sandbox, records it in the DB, starts it and
+// resolves the host port Docker assigned. If any step after creation fails,
+// the container and its DB row are rolled back before the error is rethrown.
+export const launchContainer = async (
+  sandboxId: string,
+  name: string,
+  image: string,
+  env?: string[],
+) => {
+  const container = await createContainer(sandboxId, name, image, env);
+
+  try {
+    await db.insert(containerTable).values({ id: container.id, sandboxId, name });
+
+    await container.start();
+
+    const info = await container.inspect();
+    const hostPort = Number(info.NetworkSettings.Ports[portKey]?.[0]?.HostPort);
+    if (!hostPort) throw new ContainerError("Docker did not assign a host port");
+
+    return { containerId: container.id, name, sandboxId, hostPort };
+  } catch (err) {
+    await container.remove({ force: true, v: true }).catch(() => {});
+    await db
+      .delete(containerTable)
+      .where(eq(containerTable.id, container.id))
+      .catch(() => {});
+    throw err;
+  }
+};
+
 // Starts a container that was previously stopped (e.g. via stopContainer).
 export const startContainer = async (containerId: string) => {
   const agent = await getAgent(containerId);

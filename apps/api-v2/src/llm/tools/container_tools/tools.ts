@@ -1,15 +1,12 @@
 import z from "zod";
-import { portKey } from "../../../constants";
-import { db } from "../../../db";
-import { containerTable } from "../../../db/schema/core.schema";
 import {
   getContainersBySandboxId,
   getContainersBySessionId,
 } from "../../../libs/db";
 import {
-  createContainer,
   execInContainer,
   getAvailableImages,
+  launchContainer,
   readContainerFile,
   removeContainer,
   startContainer,
@@ -60,42 +57,26 @@ export const createAgentContainer = defineTool({
       ),
   }),
   execute: async ({ name, sandboxId, image }, ctx) => {
-    const container = await createContainer(sandboxId, name, image);
-
     try {
-      await db
-        .insert(containerTable)
-        .values({ id: container.id, sandboxId, name });
-
-      await container.start();
+      const { containerId, hostPort } = await launchContainer(
+        sandboxId,
+        name,
+        image,
+      );
 
       ctx?.socket.emit("server:container:created", {
-        id: container.id,
+        id: containerId,
         name,
         sandboxId,
         status: "created",
       });
 
-      const info = await container.inspect();
-      const hostPort = Number(
-        info.NetworkSettings.Ports[portKey]?.[0]?.HostPort,
-      );
-      if (!hostPort) throw new Error("Docker did not assign a host port");
-
-      const output = JSON.stringify({
-        containerId: container.id,
-        name,
-        hostPort,
-      });
-
-      return { ok: true, output };
-    } catch (err) {
-      await container.remove({ force: true }).catch(() => {});
-
       return {
-        ok: false,
-        output: err instanceof Error ? err.message : String(err),
+        ok: true,
+        output: JSON.stringify({ containerId, name, hostPort }),
       };
+    } catch (err) {
+      return { ok: false, output: errMessage(err) };
     }
   },
 });
