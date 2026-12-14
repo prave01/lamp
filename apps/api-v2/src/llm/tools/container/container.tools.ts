@@ -2,10 +2,9 @@ import z from "zod";
 import {
   getContainersBySandboxId,
   getContainersBySessionId,
-} from "../../../libs/db";
+} from "../../../db/queries";
 import {
   execInContainer,
-  getAvailableImages,
   launchContainer,
   readContainerFile,
   startContainer,
@@ -13,11 +12,9 @@ import {
   writeContainerFile,
 } from "../../../sandbox/container/container.docker";
 import { removeContainerAndCleanupSandbox } from "../../../sandbox/sandbox.docker";
-import {
-  ContainerError,
-  errMessage,
-} from "../../../sandbox/container/container.helpers";
-import { defineTool } from "../tools.helpers";
+import { ContainerError } from "../../../sandbox/container/container.helpers";
+import { getAvailableImages } from "../../../sandbox/image/image.docker";
+import { defineTool, errMessage } from "../tools.helpers";
 
 export const getAvailableAgentImages = defineTool({
   name: "getAvailableAgentImages",

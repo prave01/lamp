@@ -1,5 +1,5 @@
 import { validateENVs } from ".";
-import { OpenaiEnvSchema, ServerEnvSchema } from "./config.zod";
+import { OpenaiEnvSchema, ServerEnvSchema } from "./config.schema";
 import z from "zod";
 
 export type AppConfig = ReturnType<typeof validateENVs>;

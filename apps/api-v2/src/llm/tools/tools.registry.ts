@@ -10,9 +10,9 @@ import {
   startAgentContainer,
   stopAgentContainer,
   writeFileInContainer,
-} from "./container_tools/tools";
-import { createSandbox } from "./sandbox_tools/tools";
-import { getUserFocusingSession } from "./session_tools/tools.session";
+} from "./container/container.tools";
+import { createSandbox } from "./sandbox/sandbox.tools";
+import { getUserFocusingSession } from "./session/session.tools";
 
 export const ToolRegistry = {
   createSandbox,

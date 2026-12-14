@@ -1,6 +1,6 @@
-import { messageTable } from "../db/schema/core.schema";
-import { db } from "../db/index";
 import { eq } from "drizzle-orm";
+import { db } from "../../db";
+import { messageTable } from "../../db/schema";
 
 export const repairDanglingToolCalls = async (sessionId: string) => {
   const rows = await db

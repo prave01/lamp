@@ -1,8 +1,7 @@
 import z from "zod";
 import { db } from "../../../db";
-import { errMessage } from "../../../sandbox/container/container.helpers";
 import { createSandboxNetwork } from "../../../sandbox/sandbox.docker";
-import { defineTool } from "../tools.helpers";
+import { defineTool, errMessage } from "../tools.helpers";
 
 export const createSandbox = defineTool({
   name: "createSandbox",

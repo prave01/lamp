@@ -3,13 +3,11 @@ import { eq } from "drizzle-orm";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import * as tarStream from "tar-stream";
-import * as tarFs from "tar-fs";
-import { docker } from "..";
-import { AGENT_IMAGES, IGNORED, portKey, WORKSPACE } from "../../constants";
+import { IGNORED, portKey, WORKSPACE } from "../../constants";
 import { db } from "../../db";
-import { containerTable } from "../../db/schema/core.schema";
-import { getAgent } from "../../libs/db";
-import { AvailableAgent } from "../../types";
+import { getContainerById } from "../../db/queries";
+import { containerTable } from "../../db/schema";
+import { docker } from "../docker.client";
 import {
   ContainerError,
   getContainerOrThrow,
@@ -79,7 +77,7 @@ export const launchContainer = async (
 
 // Starts a container that was previously stopped (e.g. via stopContainer).
 export const startContainer = async (containerId: string) => {
-  const agent = await getAgent(containerId);
+  const agent = await getContainerById(containerId);
   if (!agent) {
     throw new ContainerError(`No agent container found for: ${containerId}`);
   }
@@ -97,7 +95,7 @@ export const startContainer = async (containerId: string) => {
 // alone — use removeContainerAndCleanupSandbox (sandbox.docker.ts) to also
 // tear down the sandbox once it's empty.
 export const removeContainer = async (containerId: string) => {
-  const agent = await getAgent(containerId);
+  const agent = await getContainerById(containerId);
   if (!agent) {
     throw new ContainerError(`No agent container found for: ${containerId}`);
   }
@@ -116,7 +114,7 @@ export const removeContainer = async (containerId: string) => {
 // Stops a running container in place — the container, its filesystem and
 // its sandbox network are left untouched. Use removeContainer to delete it.
 export const stopContainer = async (containerId: string) => {
-  const agent = await getAgent(containerId);
+  const agent = await getContainerById(containerId);
   if (!agent) {
     throw new ContainerError(`No agent container found for: ${containerId}`);
   }
@@ -301,86 +299,3 @@ export const listFiles = async (id: string, dir: string = WORKSPACE) => {
     )
     .filter((e) => !IGNORED.has(e.name));
 };
-
-export async function listPulledTags(): Promise<string[]> {
-  const images = await docker.listImages();
-
-  return images
-    .flatMap((img) => img.RepoTags ?? [])
-    .filter((tag) => tag !== "<none>:<none>");
-}
-
-export async function getAvailableImages(
-  agentName: AvailableAgent,
-): Promise<string[]> {
-  const pulled = new Set(await listPulledTags());
-  return AGENT_IMAGES[agentName].filter((image) => pulled.has(image));
-}
-
-export async function assertImageAvailable(
-  agentName: AvailableAgent,
-  image: string,
-): Promise<void> {
-  const allowedImages: readonly string[] = AGENT_IMAGES[agentName];
-
-  if (!allowedImages.includes(image)) {
-    const options = allowedImages.join(", ");
-
-    throw new Error(
-      `Image "${image}" is not allowed for "${agentName}". Allowed: ${options}`,
-    );
-  }
-
-  try {
-    await docker.getImage(image).inspect();
-  } catch (error: any) {
-    if (error.statusCode === 404) {
-      throw new Error(
-        `Image "${image}" is allowed but not pulled locally. Run: docker pull ${image}`,
-      );
-    }
-
-    throw error;
-  }
-}
-
-export async function checkImagesOnStartup(): Promise<void> {
-  const pulled = new Set(await listPulledTags());
-
-  for (const [agentName, images] of Object.entries(AGENT_IMAGES)) {
-    for (const image of images) {
-      if (!pulled.has(image)) {
-        console.warn(`[images] missing on host for ${agentName}: ${image}`);
-      }
-    }
-  }
-}
-
-// need to think about how to version the browser_scrape container
-// and how many browser_scrape container can a session have?
-export async function buildScraperImage(tag = "browser_scrape") {
-  const contextDir = path.resolve(process.cwd(), "../../../../browser_scrape");
-  const tar_stream = tarFs.pack(contextDir, {
-    ignore: (name) => name.includes("node_modules"),
-  });
-
-  const stream = await docker.buildImage(tar_stream, { t: tag });
-  let logs = "";
-
-  await new Promise<void>((resolve, reject) => {
-    docker.modem.followProgress(
-      stream,
-      (err, events) => {
-        const failed = events?.find((e: any) => e.error);
-        if (err || failed)
-          return reject(new Error(failed?.error ?? err?.message));
-        resolve();
-      },
-      (event) => {
-        if (event.stream) logs += event.stream;
-      },
-    );
-  });
-
-  return logs;
-}

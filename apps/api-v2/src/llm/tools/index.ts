@@ -1,11 +1,8 @@
+import type { ClientToServerEvents, ServerToClientEvents } from "@repo/shared";
 import type OpenAI from "openai";
+import type { Socket } from "socket.io";
+import { NEEDS_APPROVAL, requestApproval } from "./tools.approval";
 import { allowedList, ToolRegistry } from "./tools.registry";
-import { Socket } from "socket.io";
-import { pending } from "../llm.openai";
-import { ClientToServerEvents, ServerToClientEvents } from "@repo/shared";
-import { createSandbox } from "./sandbox_tools/tools";
-import { getUserFocusingSession } from "./session_tools/tools.session";
-import { execCommand, removeAgentContainer } from "./container_tools/tools";
 
 export const ToolResolver = (
   list: Array<keyof typeof ToolRegistry>,
@@ -87,38 +84,3 @@ export const executor = async (
 
   return { output };
 };
-
-const requestApproval = (
-  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
-  sessionId: string,
-  tool: { name: string; description: string; args: unknown },
-) => {
-  const approvalId = crypto.randomUUID();
-
-  socket.emit("server:tool:hitl", {
-    approvalId,
-    tool: {
-      name: tool.name,
-      description: tool.description,
-      args: tool.args,
-    },
-  });
-
-  return new Promise<boolean>((resolve) => {
-    pending.set(approvalId, {
-      resolve,
-      sessionId,
-    });
-
-    setTimeout(() => {
-      if (pending.delete(approvalId)) resolve(false);
-    }, 5 * 60_000);
-  });
-};
-
-export const NEEDS_APPROVAL = new Set([
-  createSandbox.name,
-  getUserFocusingSession.name,
-  execCommand.name,
-  removeAgentContainer.name,
-]);

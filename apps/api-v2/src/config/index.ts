@@ -1,6 +1,6 @@
 import z from "zod";
 import { ConfigMap } from "./config.types";
-import { OpenaiEnvSchema, ServerEnvSchema } from "./config.zod";
+import { OpenaiEnvSchema, ServerEnvSchema } from "./config.schema";
 
 export const EnvSchema = OpenaiEnvSchema.extend(ServerEnvSchema.shape);
 

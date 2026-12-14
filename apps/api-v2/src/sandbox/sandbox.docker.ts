@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
-import { docker } from ".";
-import { sandboxTable } from "../db/schema/core.schema";
-import { db } from "../db/index";
-import { getContainersBySandboxId, getSession } from "../libs/db";
+import { db } from "../db";
+import { getContainersBySandboxId, getSession } from "../db/queries";
+import { sandboxTable } from "../db/schema";
 import { removeContainer } from "./container/container.docker";
+import { docker } from "./docker.client";
 
 export const createSandboxNetwork = async (sessionId: string) => {
   try {

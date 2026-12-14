@@ -1,36 +1,7 @@
-import { eq } from "drizzle-orm";
-import { docker } from "..";
-import { db } from "../../db";
-import { containerTable } from "../../db/schema/core.schema";
-import { getAgent } from "../../libs/db";
-import type { ContainerEvent } from "./container.types";
 import path from "node:path";
 import { WORKSPACE } from "../../constants";
-
-export const startDockerEventListener = async () => {
-  const stream = await docker.getEvents({
-    filters: { type: ["container"], label: ["sandbox_id"] },
-  });
-
-  stream.on("data", async (chunk: Buffer) => {
-    const string = chunk.toString();
-    const data: ContainerEvent = JSON.parse(string);
-
-    console.log("Docker event received", data.Action, data.Actor.Attributes);
-
-    const agent = await getAgent(data.Actor.ID);
-
-    if (!agent && data.Action === "create") {
-      return;
-    }
-
-    if (agent)
-      await db
-        .update(containerTable)
-        .set({ status: data.Action })
-        .where(eq(containerTable.id, data.Actor.ID));
-  });
-};
+import { getContainerById } from "../../db/queries";
+import { docker } from "../docker.client";
 
 export class ContainerError extends Error {
   constructor(
@@ -42,11 +13,8 @@ export class ContainerError extends Error {
   }
 }
 
-export const errMessage = (err: unknown) =>
-  err instanceof Error ? err.message : String(err);
-
 export async function getContainerOrThrow(id: string) {
-  const agent = await getAgent(id);
+  const agent = await getContainerById(id);
   if (!agent) throw new ContainerError(`No agent container found for: ${id}`);
   return docker.getContainer(id);
 }

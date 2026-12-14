@@ -1,16 +1,14 @@
 import OpenAI, { OpenAIError } from "openai";
-import { getConfig } from "../config";
-import { DbContext } from "./context/db.context";
-import { db } from "../db";
-import z from "zod";
-
-import type { ToolCallMeta } from "./llm.types";
-import { executor, ToolResolver } from "./tools/index";
-import { ZodType } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
-import { ToolRegistry } from "./tools/tools.registry";
-import { Socket } from "socket.io";
-import { repairDanglingToolCalls } from "../libs/llm";
+import type { Socket } from "socket.io";
+import z, { ZodType } from "zod";
+import { getConfig } from "../config";
+import { db } from "../db";
+import { repairDanglingToolCalls } from "./context/context.repair";
+import { DbContext } from "./context/db.context";
+import type { GenerateTextResult, ToolCallMeta } from "./llm.types";
+import { executor, ToolResolver } from "./tools";
+import type { ToolRegistry } from "./tools/tools.registry";
 
 const config = getConfig("openai");
 
@@ -18,16 +16,6 @@ const client = new OpenAI({
   apiKey: config.API_KEY,
   baseURL: config.BASE_URL,
 });
-
-export interface GenerateTextResult {
-  text: string;
-  toolCalls: Array<{ name: string; callId: string; arguments: string }>;
-}
-
-export const pending = new Map<
-  string,
-  { resolve: (ok: boolean) => void; sessionId: string }
->();
 
 export const runLoop = async (
   query: string,

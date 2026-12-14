@@ -27,3 +27,6 @@ export const defineTool = <T extends ZodType>({
     },
   };
 };
+
+export const errMessage = (err: unknown) =>
+  err instanceof Error ? err.message : String(err);
