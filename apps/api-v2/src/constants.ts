@@ -17,5 +17,5 @@ export const portKey = `${containerPort}/tcp`;
 // allowed list of docker images from the host machine
 export const AGENT_IMAGES = {
   core: ["node:22-alpine"],
-  scraper: ["my-scraper-runner:0.0.0"],
+  scraper: ["browser_scrape"],
 } as const;

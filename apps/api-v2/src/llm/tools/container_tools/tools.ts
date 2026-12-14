@@ -398,17 +398,25 @@ export const readFileInContainer = defineTool({
   },
 });
 
-export const createScraperContainer = defineTool({
-  name: "createScraperContainer",
-  description: "Creates the scraping container",
-  inputSchema: z.object({
-    sandboxId: z
-      .string()
-      .describe("Pass the sandbox id of the current session"),
-    name: z.string().describe("Name for the scraping container"),
-    image: z.string().describe("Pass the image that w"),
-  }),
-  execute: ({ sandboxId, name }) => {
-    const container = await createContainer(sandboxId, name);
-  },
-});
+// build only if the image doesn't exist
+// export const createScraperContainer = defineTool({
+//   name: "createScraperContainer",
+//   description: "Creates the scraping container",
+//   inputSchema: z.object({
+//     sandboxId: z
+//       .string()
+//       .describe("Pass the sandbox id of the current session"),
+//     name: z.string().describe("Name for the scraping container"),
+//     sessionId: z.string().describe("Id of the current session"),
+//   }),
+//   execute: async ({ sandboxId, name }) => {
+//     try {
+//       // check if image already exists
+//       const images = await getAvailableImages("scraper");
+//       const image = images.find((name) => name === "browser_scraper");
+//       if (!image) throw new Error("Image doesn't exist");
+//
+//       const container = await createContainer(sandboxId, name, image);
+//     } catch (err) {}
+//   },
+// });

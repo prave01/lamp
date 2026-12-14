@@ -133,7 +133,7 @@ export const execInContainer = async (
     onChunk?.(output);
   });
 
-  container.modem.demuxStream(stream, sink, sink);
+  docker.modem.demuxStream(stream, sink, sink);
 
   let aborted = false;
 
@@ -334,30 +334,29 @@ export async function checkImagesOnStartup(): Promise<void> {
 
 // need to think about how to version the browser_scrape container
 // and how many browser_scrape container can a session have?
-
 export async function buildScraperImage(tag = "browser_scrape") {
   const contextDir = path.resolve(process.cwd(), "../../../../browser_scrape");
   const tar_stream = tarFs.pack(contextDir, {
     ignore: (name) => name.includes("node_modules"),
   });
 
-  const stream = await docker.buildImage(tar_stream, {
-    t: tag,
-    dockerfile: "Dockerfile",
-  });
+  const stream = await docker.buildImage(tar_stream, { t: tag });
+  let logs = "";
 
   await new Promise<void>((resolve, reject) => {
     docker.modem.followProgress(
       stream,
-      (err, output) => {
-        const failed = output?.find((o: any) => o.error);
-        err || failed ? reject(err ?? new Error(failed.error)) : resolve();
+      (err, events) => {
+        const failed = events?.find((e: any) => e.error);
+        if (err || failed)
+          return reject(new Error(failed?.error ?? err?.message));
+        resolve();
       },
-      (event) => event.stream && process.stdout.write(event.stream), // build logs
+      (event) => {
+        if (event.stream) logs += event.stream;
+      },
     );
   });
-}
 
-(async () => {
-  await buildScraperImage();
-})();
+  return logs;
+}
