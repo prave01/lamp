@@ -12,16 +12,7 @@ export const ToolResolver = (
 ): Array<OpenAI.Responses.Tool> => {
   return list
     .filter((i) => allowedList[i] === "core")
-    .map((i): OpenAI.Responses.FunctionTool => {
-      const tool = ToolRegistry[i];
-      return {
-        type: "function",
-        name: tool.name,
-        description: tool.description,
-        parameters: tool.parameters,
-        strict: true,
-      };
-    });
+    .map((i) => ToolRegistry[i].apiTool);
 };
 
 export const executor = async (

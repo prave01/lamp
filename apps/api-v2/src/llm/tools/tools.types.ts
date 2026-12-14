@@ -21,7 +21,7 @@ export type ToolDefinition<T extends ZodType> = {
   }>;
 };
 
-export type ExtendedTool<T extends ZodType> = OpenAI.Responses.FunctionTool & {
-  inputSchema: T;
-  execute: ToolDefinition<T>["execute"];
+export type ExtendedTool<T extends ZodType> = ToolDefinition<T> & {
+  /** The definition sent to the OpenAI API, built once by defineTool. */
+  apiTool: OpenAI.Responses.FunctionTool;
 };
