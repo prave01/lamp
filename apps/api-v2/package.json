@@ -7,6 +7,7 @@
     "@hono/bun": "^1.0.1",
     "@openai/agents": "^0.23.1",
     "@socket.io/bun-engine": "^0.1.2",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "dockerode": "^5.0.1",
     "drizzle-kit": "1.0.0-rc.5",
@@ -16,6 +17,7 @@
     "pg": "^8.23.1",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
+    "tar-fs": "^3.1.4",
     "tar-stream": "^3.3.0",
     "tsx": "^4.23.15",
     "zod": "^4.6.5"
@@ -24,6 +26,7 @@
     "@repo/shared": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/bun": "latest",
-    "@types/dockerode": "^4.0.2"
+    "@types/dockerode": "^4.0.2",
+    "@types/tar-fs": "^2.0.4"
   }
 }

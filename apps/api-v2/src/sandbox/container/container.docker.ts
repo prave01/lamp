@@ -2,7 +2,8 @@ import type Dockerode from "dockerode";
 import { eq } from "drizzle-orm";
 import path from "node:path";
 import { PassThrough } from "node:stream";
-import tar from "tar-stream";
+import * as tarStream from "tar-stream";
+import * as tarFs from "tar-fs";
 import { docker } from "..";
 import { AGENT_IMAGES, IGNORED, portKey, WORKSPACE } from "../../constants";
 import { db } from "../../db";
@@ -35,8 +36,8 @@ export const createContainer = async (
     ExposedPorts: { [portKey]: {} },
     HostConfig: {
       NetworkMode: sandboxId,
-      Memory: 1024 * 1024 * 1024, // 512MB
-      NanoCpus: 2 * 1e9, // 2 CPU
+      Memory: 1023 * 1024 * 1024, // 512MB
+      NanoCpus: 1 * 1e9, // 2 CPU
       PortBindings: {
         [portKey]: [{ HostPort: "" }],
       },
@@ -194,7 +195,7 @@ export const writeContainerFile = async (
   await execInContainer(id, ["mkdir", "-p", dir], undefined, signal);
   signal?.throwIfAborted();
 
-  const pack = tar.pack();
+  const pack = tarStream.pack();
   pack.entry({ name: path.posix.basename(full), mode: 0o644 }, content);
   pack.finalize();
 
@@ -233,7 +234,7 @@ export const readContainerFile = async (
     throw new ContainerError(`File not found: ${full}`);
   }
 
-  const extract = tar.extract();
+  const extract = tarStream.extract();
   archive.pipe(extract);
 
   for await (const entry of extract) {
@@ -330,3 +331,33 @@ export async function checkImagesOnStartup(): Promise<void> {
     }
   }
 }
+
+// need to think about how to version the browser_scrape container
+// and how many browser_scrape container can a session have?
+
+export async function buildScraperImage(tag = "browser_scrape") {
+  const contextDir = path.resolve(process.cwd(), "../../../../browser_scrape");
+  const tar_stream = tarFs.pack(contextDir, {
+    ignore: (name) => name.includes("node_modules"),
+  });
+
+  const stream = await docker.buildImage(tar_stream, {
+    t: tag,
+    dockerfile: "Dockerfile",
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    docker.modem.followProgress(
+      stream,
+      (err, output) => {
+        const failed = output?.find((o: any) => o.error);
+        err || failed ? reject(err ?? new Error(failed.error)) : resolve();
+      },
+      (event) => event.stream && process.stdout.write(event.stream), // build logs
+    );
+  });
+}
+
+(async () => {
+  await buildScraperImage();
+})();
