@@ -7,12 +7,9 @@ import { IGNORED, portKey, WORKSPACE } from "../../constants";
 import { db } from "../../db";
 import { getContainerById } from "../../db/queries";
 import { containerTable } from "../../db/schema";
-import { docker } from "../docker.client";
-import {
-  ContainerError,
-  getContainerOrThrow,
-  resolveInWorkspace,
-} from "./container.helpers";
+import { docker, hasDockerStatus } from "../docker.client";
+import { ContainerError, DockerError, NotFoundError } from "../../errors";
+import { getContainerOrThrow, resolveInWorkspace } from "./container.helpers";
 
 export const createContainer = async (
   sandboxId: string,
@@ -62,7 +59,7 @@ export const launchContainer = async (
 
     const info = await container.inspect();
     const hostPort = Number(info.NetworkSettings.Ports[portKey]?.[0]?.HostPort);
-    if (!hostPort) throw new ContainerError("Docker did not assign a host port");
+    if (!hostPort) throw new DockerError("Docker did not assign a host port");
 
     return { containerId: container.id, name, sandboxId, hostPort };
   } catch (err) {
@@ -79,13 +76,13 @@ export const launchContainer = async (
 export const startContainer = async (containerId: string) => {
   const agent = await getContainerById(containerId);
   if (!agent) {
-    throw new ContainerError(`No agent container found for: ${containerId}`);
+    throw new NotFoundError(`No agent container found for: ${containerId}`);
   }
 
   try {
     await docker.getContainer(containerId).start();
-  } catch (err: any) {
-    if (err.statusCode !== 304) throw err; // 304 = already running, treat as success
+  } catch (err) {
+    if (!hasDockerStatus(err, 304)) throw err; // already running, treat as success
   }
 
   return { containerId };
@@ -97,13 +94,13 @@ export const startContainer = async (containerId: string) => {
 export const removeContainer = async (containerId: string) => {
   const agent = await getContainerById(containerId);
   if (!agent) {
-    throw new ContainerError(`No agent container found for: ${containerId}`);
+    throw new NotFoundError(`No agent container found for: ${containerId}`);
   }
 
   try {
     await docker.getContainer(containerId).remove({ force: true, v: true });
-  } catch (err: any) {
-    if (err.statusCode !== 404) throw err; // 404 = already gone, treat as success
+  } catch (err) {
+    if (!hasDockerStatus(err, 404)) throw err; // already gone, treat as success
   }
 
   await db.delete(containerTable).where(eq(containerTable.id, containerId));
@@ -116,14 +113,14 @@ export const removeContainer = async (containerId: string) => {
 export const stopContainer = async (containerId: string) => {
   const agent = await getContainerById(containerId);
   if (!agent) {
-    throw new ContainerError(`No agent container found for: ${containerId}`);
+    throw new NotFoundError(`No agent container found for: ${containerId}`);
   }
 
   try {
     await docker.getContainer(containerId).stop();
-  } catch (err: any) {
+  } catch (err) {
     // 304 = already stopped, 404 = already gone; treat both as success.
-    if (err.statusCode !== 304 && err.statusCode !== 404) throw err;
+    if (!hasDockerStatus(err, 304, 404)) throw err;
   }
 
   return { containerId };
@@ -253,7 +250,7 @@ export const readContainerFile = async (
     archive = await container.getArchive({ path: full, abortSignal: signal });
   } catch (err) {
     if (signal?.aborted) throw err;
-    throw new ContainerError(`File not found: ${full}`);
+    throw new NotFoundError(`File not found: ${full}`, { cause: err });
   }
 
   const extract = tarStream.extract();

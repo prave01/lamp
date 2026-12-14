@@ -1,7 +1,8 @@
 import path from "node:path";
 import * as tarFs from "tar-fs";
 import { AGENT_IMAGES } from "../../constants";
-import { docker } from "../docker.client";
+import { DockerError } from "../../errors";
+import { docker, hasDockerStatus } from "../docker.client";
 import type { AvailableAgent } from "./image.types";
 
 export async function listPulledTags(): Promise<string[]> {
@@ -28,17 +29,18 @@ export async function assertImageAvailable(
   if (!allowedImages.includes(image)) {
     const options = allowedImages.join(", ");
 
-    throw new Error(
+    throw new DockerError(
       `Image "${image}" is not allowed for "${agentName}". Allowed: ${options}`,
     );
   }
 
   try {
     await docker.getImage(image).inspect();
-  } catch (error: any) {
-    if (error.statusCode === 404) {
-      throw new Error(
+  } catch (error) {
+    if (hasDockerStatus(error, 404)) {
+      throw new DockerError(
         `Image "${image}" is allowed but not pulled locally. Run: docker pull ${image}`,
+        { cause: error },
       );
     }
 
@@ -75,7 +77,12 @@ export async function buildScraperImage(tag = "browser_scrape") {
       (err, events) => {
         const failed = events?.find((e: any) => e.error);
         if (err || failed)
-          return reject(new Error(failed?.error ?? err?.message));
+          return reject(
+            new DockerError(
+              `Image build failed: ${failed?.error ?? err?.message}`,
+              { cause: err ?? undefined },
+            ),
+          );
         resolve();
       },
       (event) => {

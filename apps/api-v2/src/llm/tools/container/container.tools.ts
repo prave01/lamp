@@ -1,4 +1,5 @@
 import z from "zod";
+import { ContainerError } from "../../../errors";
 import {
   getContainersBySandboxId,
   getContainersBySessionId,
@@ -12,7 +13,6 @@ import {
   writeContainerFile,
 } from "../../../sandbox/container/container.docker";
 import { removeContainerAndCleanupSandbox } from "../../../sandbox/sandbox.docker";
-import { ContainerError } from "../../../sandbox/container/container.helpers";
 import { getAvailableImages } from "../../../sandbox/image/image.docker";
 import { defineTool, errMessage } from "../tools.helpers";
 
@@ -140,10 +140,6 @@ watchers, etc.):
         output: result.output,
         exitCode: result.exitCode,
       });
-
-      if (result.exitCode === 1) {
-        throw new ContainerError(result.output, result.exitCode);
-      }
 
       return {
         ok: !result.aborted,

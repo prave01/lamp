@@ -1,21 +1,12 @@
 import path from "node:path";
 import { WORKSPACE } from "../../constants";
 import { getContainerById } from "../../db/queries";
+import { ContainerError, NotFoundError } from "../../errors";
 import { docker } from "../docker.client";
-
-export class ContainerError extends Error {
-  constructor(
-    message: string,
-    public exitCode?: number | null,
-  ) {
-    super(message);
-    this.name = "ContainerError";
-  }
-}
 
 export async function getContainerOrThrow(id: string) {
   const agent = await getContainerById(id);
-  if (!agent) throw new ContainerError(`No agent container found for: ${id}`);
+  if (!agent) throw new NotFoundError(`No agent container found for: ${id}`);
   return docker.getContainer(id);
 }
 

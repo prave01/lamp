@@ -19,6 +19,7 @@ import {
   listSessions,
 } from "../db/queries";
 import { sessionTable } from "../db/schema";
+import { NotFoundError } from "../errors";
 import { DbContext } from "../llm/context/db.context";
 import { generateText, runLoop } from "../llm/llm.openai";
 import { SYSTEM_PROMPT } from "../llm/llm.prompts";
@@ -120,7 +121,7 @@ io.on("connection", async (socket) => {
       const session = await getSession(sessionId);
 
       if (!session) {
-        throw new Error(`No session found for ${sessionId}`);
+        throw new NotFoundError(`No session found for ${sessionId}`);
       }
 
       await runLoop(

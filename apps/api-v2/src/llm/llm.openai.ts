@@ -3,6 +3,7 @@ import { zodTextFormat } from "openai/helpers/zod";
 import type { Socket } from "socket.io";
 import z, { ZodType } from "zod";
 import { getConfig } from "../config";
+import { LLMError } from "../errors";
 import { db } from "../db";
 import { repairDanglingToolCalls } from "./context/context.repair";
 import { DbContext } from "./context/db.context";
@@ -178,12 +179,12 @@ export const runLoop = async (
               const message =
                 event.response.error?.message ??
                 "Model response incomplete for unknown reason.";
-              throw new Error(message);
+              throw new LLMError(message);
 
             case "response.failed": {
               const message =
                 event.response.error?.message ?? "Model response failed.";
-              throw new Error(message);
+              throw new LLMError(message);
             }
 
             default:
@@ -195,18 +196,17 @@ export const runLoop = async (
         // stop signal doing its job, not a failure to report.
         if (signal.aborted) break turns;
 
-        if (err instanceof OpenAIError) {
-          console.error("OpenAIError");
-          throw err;
-        }
+        // SDK errors and our own response.failed/incomplete errors already
+        // carry a useful message; pass them through unchanged.
+        if (err instanceof OpenAIError || err instanceof LLMError) throw err;
 
         console.error(err);
-        throw new Error("Error while llm generating");
+        throw new LLMError("Error while llm generating", { cause: err });
       }
 
       if (toolCallSet.size === 0) {
         if (!finalText) {
-          throw new Error("Stream completed with no response");
+          throw new LLMError("Stream completed with no response");
         }
 
         await dbCtx.append({
@@ -230,7 +230,7 @@ export const runLoop = async (
       };
     }
 
-    throw new Error(
+    throw new LLMError(
       `Agent exceeded maximum of ${MAX_TURNS} turns without converging.`,
     );
   } finally {
