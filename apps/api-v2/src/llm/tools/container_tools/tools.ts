@@ -8,11 +8,11 @@ import {
   getAvailableImages,
   launchContainer,
   readContainerFile,
-  removeContainer,
   startContainer,
   stopContainer,
   writeContainerFile,
 } from "../../../sandbox/container/container.docker";
+import { removeContainerAndCleanupSandbox } from "../../../sandbox/sandbox.docker";
 import {
   ContainerError,
   errMessage,
@@ -298,7 +298,7 @@ export const removeAgentContainer = defineTool({
   }),
   execute: async ({ containerId }) => {
     try {
-      const result = await removeContainer(containerId);
+      const result = await removeContainerAndCleanupSandbox(containerId);
       return {
         ok: true,
         output: JSON.stringify(result),

@@ -8,9 +8,8 @@ import { docker } from "..";
 import { AGENT_IMAGES, IGNORED, portKey, WORKSPACE } from "../../constants";
 import { db } from "../../db";
 import { containerTable } from "../../db/schema/core.schema";
-import { getAgent, getContainersBySandboxId } from "../../libs/db";
+import { getAgent } from "../../libs/db";
 import { AvailableAgent } from "../../types";
-import { removeSandboxNetwork } from "../sandbox.docker";
 import {
   ContainerError,
   getContainerOrThrow,
@@ -94,8 +93,9 @@ export const startContainer = async (containerId: string) => {
   return { containerId };
 };
 
-// Stops and removes one container, then — if that emptied its sandbox —
-// removes the sandbox's Docker network and DB row too.
+// Stops and removes one container and its DB row. Leaves the sandbox network
+// alone — use removeContainerAndCleanupSandbox (sandbox.docker.ts) to also
+// tear down the sandbox once it's empty.
 export const removeContainer = async (containerId: string) => {
   const agent = await getAgent(containerId);
   if (!agent) {
@@ -110,14 +110,7 @@ export const removeContainer = async (containerId: string) => {
 
   await db.delete(containerTable).where(eq(containerTable.id, containerId));
 
-  const remaining = await getContainersBySandboxId(agent.sandboxId);
-  const sandboxRemoved = remaining.length === 0;
-
-  if (sandboxRemoved) {
-    await removeSandboxNetwork(agent.sandboxId);
-  }
-
-  return { containerId, sandboxId: agent.sandboxId, sandboxRemoved };
+  return { containerId, sandboxId: agent.sandboxId };
 };
 
 // Stops a running container in place — the container, its filesystem and

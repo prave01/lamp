@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { docker } from ".";
 import { sandboxTable } from "../db/schema/core.schema";
 import { db } from "../db/index";
-import { getSession } from "../libs/db";
+import { getContainersBySandboxId, getSession } from "../libs/db";
+import { removeContainer } from "./container/container.docker";
 
 export const createSandboxNetwork = async (sessionId: string) => {
   try {
@@ -62,4 +63,19 @@ export const removeSandboxNetwork = async (sandboxId: string) => {
   }
 
   await db.delete(sandboxTable).where(eq(sandboxTable.id, sandboxId));
+};
+
+// Removes one container, then — if that emptied its sandbox — removes the
+// sandbox's Docker network and DB row too.
+export const removeContainerAndCleanupSandbox = async (containerId: string) => {
+  const { sandboxId } = await removeContainer(containerId);
+
+  const remaining = await getContainersBySandboxId(sandboxId);
+  const sandboxRemoved = remaining.length === 0;
+
+  if (sandboxRemoved) {
+    await removeSandboxNetwork(sandboxId);
+  }
+
+  return { containerId, sandboxId, sandboxRemoved };
 };
