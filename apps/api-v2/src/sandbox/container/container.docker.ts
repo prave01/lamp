@@ -53,7 +53,9 @@ export const launchContainer = async (
   const container = await createContainer(sandboxId, name, image, env);
 
   try {
-    await db.insert(containerTable).values({ id: container.id, sandboxId, name });
+    await db
+      .insert(containerTable)
+      .values({ id: container.id, sandboxId, name });
 
     await container.start();
 
@@ -63,11 +65,18 @@ export const launchContainer = async (
 
     return { containerId: container.id, name, sandboxId, hostPort };
   } catch (err) {
-    await container.remove({ force: true, v: true }).catch(() => {});
+    await container.remove({ force: true, v: true }).catch((e) => {
+      console.error(`Error while removing the container: ${container.id}`, e);
+    });
     await db
       .delete(containerTable)
       .where(eq(containerTable.id, container.id))
-      .catch(() => {});
+      .catch((e) => {
+        console.error(
+          `Error while removing the container: ${container.id} from db`,
+          e,
+        );
+      });
     throw err;
   }
 };
