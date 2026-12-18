@@ -45,8 +45,6 @@ export const createAgentContainer = defineTool({
       .describe(
         "Unique container name, e.g. 'agent-<agentId>'. Other containers on the same network reach it by this name.",
       ),
-    isAgentLooking: z.boolean().describe("Mark this to true when you "),
-
     image: z
       .string()
       .describe(
