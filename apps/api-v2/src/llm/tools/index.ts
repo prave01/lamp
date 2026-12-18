@@ -74,6 +74,7 @@ export const executor = async (
     socket,
     callId,
     signal,
+    sessionId,
   });
 
   socket.emit("server:tool:ran", {

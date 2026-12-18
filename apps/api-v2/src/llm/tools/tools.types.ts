@@ -14,6 +14,7 @@ export type ToolDefinition<T extends ZodType> = {
       callId: string;
       /** Aborted when the user stops the run: generation and every tool share it. */
       signal: AbortSignal;
+      sessionId: string;
     },
   ) => Promise<{
     ok: boolean;
