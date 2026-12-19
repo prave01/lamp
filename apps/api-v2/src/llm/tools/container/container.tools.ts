@@ -287,12 +287,27 @@ export const removeAgentContainer = defineTool({
   inputSchema: z.object({
     containerId: z.string().describe("Id of the container to remove"),
   }),
-  execute: async ({ containerId }) => {
+  execute: async ({ containerId }, ctx) => {
     try {
-      const result = await removeContainerAndCleanupSandbox(containerId);
+      const { sandboxRemoved, sandboxId, isDeleted } =
+        await removeContainerAndCleanupSandbox(containerId, ctx.sessionId);
+
+      if (sandboxRemoved)
+        return {
+          ok: true,
+          output: `Container ${containerId} is deleted and the sandbox ${sandboxId} removed since there is no container left inside.`,
+        };
+
+      if (!isDeleted) {
+        return {
+          ok: true,
+          output: `Container ${containerId} was already deleted`,
+        };
+      }
+
       return {
         ok: true,
-        output: JSON.stringify(result),
+        output: `Container ${containerId} is deleted`,
       };
     } catch (err) {
       return {

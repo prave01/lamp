@@ -5,7 +5,7 @@ import { PassThrough } from "node:stream";
 import * as tarStream from "tar-stream";
 import { IGNORED, portKey, WORKSPACE } from "../../constants";
 import { db } from "../../db";
-import { getContainerById } from "../../db/queries";
+import { getContainerById, getSandboxBySessionId } from "../../db/queries";
 import { containerTable } from "../../db/schema";
 import { docker, hasDockerStatus } from "../docker.client";
 import { ContainerError, DockerError, NotFoundError } from "../../errors";
@@ -100,10 +100,31 @@ export const startContainer = async (containerId: string) => {
 // Stops and removes one container and its DB row. Leaves the sandbox network
 // alone — use removeContainerAndCleanupSandbox (sandbox.docker.ts) to also
 // tear down the sandbox once it's empty.
-export const removeContainer = async (containerId: string) => {
+export const removeContainer = async (
+  containerId: string,
+  sessionId: string,
+) => {
   const agent = await getContainerById(containerId);
+  const sandbox = await getSandboxBySessionId(sessionId);
+
+  if (!sandbox) {
+    throw new NotFoundError(
+      `No sandbox found for the current session: ${sessionId}`,
+    );
+  }
+
   if (!agent) {
-    throw new NotFoundError(`No agent container found for: ${containerId}`);
+    return {
+      containerId,
+      sandboxId: sandbox.id,
+      isDeleted: false,
+    };
+  }
+
+  if (agent.sandboxId !== sandbox.id) {
+    throw new NotFoundError(
+      "The container you are trying to delete is not found in the current session's sandbox",
+    );
   }
 
   try {
@@ -114,7 +135,7 @@ export const removeContainer = async (containerId: string) => {
 
   await db.delete(containerTable).where(eq(containerTable.id, containerId));
 
-  return { containerId, sandboxId: agent.sandboxId };
+  return { containerId, sandboxId: agent.sandboxId, isDeleted: true };
 };
 
 // Stops a running container in place — the container, its filesystem and

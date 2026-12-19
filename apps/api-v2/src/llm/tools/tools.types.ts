@@ -9,7 +9,7 @@ export type ToolDefinition<T extends ZodType> = {
   inputSchema: T;
   execute: (
     input: z.infer<T>,
-    ctx?: {
+    ctx: {
       socket: Socket<ClientToServerEvents, ServerToClientEvents>;
       callId: string;
       /** Aborted when the user stops the run: generation and every tool share it. */

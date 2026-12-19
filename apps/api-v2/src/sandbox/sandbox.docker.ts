@@ -60,8 +60,14 @@ export const removeSandboxNetwork = async (sandboxId: string) => {
 
 // Removes one container, then — if that emptied its sandbox — removes the
 // sandbox's Docker network and DB row too.
-export const removeContainerAndCleanupSandbox = async (containerId: string) => {
-  const { sandboxId } = await removeContainer(containerId);
+export const removeContainerAndCleanupSandbox = async (
+  containerId: string,
+  sessionId: string,
+) => {
+  const { sandboxId, isDeleted } = await removeContainer(
+    containerId,
+    sessionId,
+  );
 
   const remaining = await getContainersBySandboxId(sandboxId);
   const sandboxRemoved = remaining.length === 0;
@@ -70,5 +76,5 @@ export const removeContainerAndCleanupSandbox = async (containerId: string) => {
     await removeSandboxNetwork(sandboxId);
   }
 
-  return { containerId, sandboxId, sandboxRemoved };
+  return { containerId, isDeleted, sandboxId, sandboxRemoved };
 };
