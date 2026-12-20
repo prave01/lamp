@@ -144,7 +144,7 @@ watchers, etc.):
         output: result.output,
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errMessage(err);
 
       ctx?.socket.emit("server:tool:exec:done", {
         callId: ctx.callId,
