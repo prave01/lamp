@@ -11,9 +11,12 @@ export async function getContainerOrThrow(id: string) {
 }
 
 export const resolveInWorkspace = (p: string) => {
-  if (!(p === WORKSPACE) && !p.startsWith(WORKSPACE)) {
+  const full = path.posix.resolve(WORKSPACE, p);
+  const relative = path.posix.relative(WORKSPACE, full);
+
+  if (relative === ".." || relative.startsWith(`..${path.posix.sep}`)) {
     throw new ContainerError("Path must be inside the /workspace/");
   }
-  const full = path.posix.resolve(WORKSPACE, p);
+
   return full;
 };
