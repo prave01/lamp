@@ -10,12 +10,11 @@ import {
   stopAgentContainer,
   writeFileInContainer,
 } from "./container/container.tools";
-import { createSandbox } from "./sandbox/sandbox.tools";
-import { getUserFocusingSession } from "./session/session.tools";
+import { createSandbox, getSandboxDetails } from "./sandbox/sandbox.tools";
 
 export const ToolRegistry = {
   createSandbox,
-  getUserFocusingSession,
+  getSandboxDetails,
   createAgentContainer,
   getAvailableAgentImages,
   execCommand,
@@ -31,7 +30,7 @@ export const ToolRegistry = {
 export const allowedList: Record<keyof typeof ToolRegistry, "core" | "false"> =
   {
     createSandbox: "core",
-    getUserFocusingSession: "core",
+    getSandboxDetails: "core",
     createAgentContainer: "core",
     getAvailableAgentImages: "core",
     execCommand: "core",

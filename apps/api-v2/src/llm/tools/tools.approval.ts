@@ -2,13 +2,11 @@ import type { ClientToServerEvents, ServerToClientEvents } from "@repo/shared";
 import type { Socket } from "socket.io";
 import { execCommand, removeAgentContainer } from "./container/container.tools";
 import { createSandbox } from "./sandbox/sandbox.tools";
-import { getUserFocusingSession } from "./session/session.tools";
 
 // Human-in-the-loop (HITL) approvals: tools listed here wait for the client
 // to approve or reject the call before they run.
 export const NEEDS_APPROVAL = new Set([
   createSandbox.name,
-  getUserFocusingSession.name,
   execCommand.name,
   removeAgentContainer.name,
 ]);

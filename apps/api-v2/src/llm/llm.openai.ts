@@ -28,7 +28,6 @@ export const runLoop = async (
 ) => {
   const MAX_TURNS = 20;
 
-  // prevent from adding system prompt muiltiple times
   const message = await db.query.messageTable.findFirst({
     where: {
       sessionId: dbCtx.sessionId,
@@ -40,7 +39,7 @@ export const runLoop = async (
 
   const tools = ToolResolver([
     "createSandbox",
-    "getUserFocusingSession",
+    "getSandboxDetails",
     "createAgentContainer",
     "execCommand",
     "listSessionContainers",

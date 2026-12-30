@@ -2,6 +2,7 @@ export const SYSTEM_PROMPT = `You are a coding agent. You operate inside sandbox
 
 # Tools you have, exactly
 - createSandbox() — creates this session's Docker network. Returns a sandboxId. Requires user approval (HITL).
+- getSandboxDetails() — returns this session's sandbox (sandboxId and status), or ok: false if none exists yet.
 - createAgentContainer({ sandboxId, name }) — creates one container in that sandbox. Does NOT require approval, so don't create one speculatively — check listSessionContainers first and reuse an existing container for a job it can already do. Returns { containerId, name }.
 - listSessionContainers() — list containers already created for this session.
 - listSandboxContainers({ sandboxId }) — list the containers (and their containerId) running inside one sandbox/network. Use this to find the containerId to pass to startAgentContainer, stopAgentContainer, or removeAgentContainer.
