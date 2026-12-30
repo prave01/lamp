@@ -160,58 +160,32 @@ watchers, etc.):
   },
 });
 
-export const listSessionAgents = defineTool({
-  name: "listSessionAgents",
-  description: "Lists all the agent that were created during this session",
-  inputSchema: z.object({
-    sessionId: z
-      .uuid()
-      .describe(
-        "Pass the sessionId to get the agents that this session contains",
-      ),
-  }),
-  execute: async ({ sessionId }) => {
-    const containers = await getContainersBySessionId(sessionId);
-
-    if (!containers) {
-      return {
-        ok: false,
-        output: `There is no sandbox for the session: ${sessionId}`,
-      };
-    }
-
-    return {
-      ok: true,
-      output: JSON.stringify(containers),
-    };
-  },
-});
-
 export const listSessionContainers = defineTool({
   name: "listSessionContainers",
   description:
     "Lists all the containers running inside the sandbox for this session",
-  inputSchema: z.object({
-    sessionId: z
-      .uuid()
-      .describe(
-        "Pass the sessionId to get the containers that this session contains",
-      ),
-  }),
-  execute: async ({ sessionId }) => {
-    const containers = await getContainersBySessionId(sessionId);
+  inputSchema: z.object({}),
+  execute: async (_, ctx) => {
+    try {
+      const containers = await getContainersBySessionId(ctx.sessionId);
 
-    if (!containers) {
+      if (!containers) {
+        return {
+          ok: false,
+          output: `There is no sandbox for the session: ${ctx.sessionId}`,
+        };
+      }
+
+      return {
+        ok: true,
+        output: JSON.stringify(containers),
+      };
+    } catch (err) {
       return {
         ok: false,
-        output: `There is no sandbox for the session: ${sessionId}`,
+        output: errMessage(err),
       };
     }
-
-    return {
-      ok: true,
-      output: JSON.stringify(containers),
-    };
   },
 });
 

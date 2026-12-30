@@ -43,7 +43,6 @@ export const runLoop = async (
     "getUserFocusingSession",
     "createAgentContainer",
     "execCommand",
-    "listSessionAgents",
     "listSessionContainers",
     "listSandboxContainers",
     "startAgentContainer",
@@ -124,7 +123,6 @@ export const runLoop = async (
 
             case "response.function_call_arguments.done": {
               const tool = toolCallSet.get(event.item_id);
-
               console.log("Tool call:", tool?.name);
               console.log("Args:", event.arguments);
 
