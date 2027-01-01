@@ -43,7 +43,6 @@ export const runLoop = async (
     "createAgentContainer",
     "execCommand",
     "listSessionContainers",
-    "listSandboxContainers",
     "startAgentContainer",
     "stopAgentContainer",
     "removeAgentContainer",

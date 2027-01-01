@@ -1,8 +1,8 @@
 import z from "zod";
 import { ContainerError } from "../../../errors";
 import {
-  getContainersBySandboxId,
   getContainersBySessionId,
+  getSandboxBySessionId,
 } from "../../../db/queries";
 import {
   execInContainer,
@@ -35,11 +35,6 @@ export const createAgentContainer = defineTool({
   name: "createAgentContainer",
   description: "Create agent container inside the sandbox",
   inputSchema: z.object({
-    sandboxId: z
-      .string()
-      .describe(
-        "ID of the sandbox (the Docker network) the container will join.",
-      ),
     name: z
       .string()
       .describe(
@@ -51,10 +46,19 @@ export const createAgentContainer = defineTool({
         "Get the image list by using the getAvailableAgentImages tool and pass one of the returned images",
       ),
   }),
-  execute: async ({ name, sandboxId, image }, ctx) => {
+  execute: async ({ name, image }, ctx) => {
     try {
+      const sandbox = await getSandboxBySessionId(ctx.sessionId);
+
+      if (!sandbox) {
+        return {
+          ok: false,
+          output: "No sandbox found, please create a sandbox for this session",
+        };
+      }
+
       const { containerId, hostPort } = await launchContainer(
-        sandboxId,
+        sandbox.id,
         name,
         image,
       );
@@ -62,7 +66,7 @@ export const createAgentContainer = defineTool({
       ctx?.socket.emit("server:container:created", {
         id: containerId,
         name,
-        sandboxId,
+        sandboxId: sandbox.id,
         status: "created",
       });
 
@@ -189,25 +193,6 @@ export const listSessionContainers = defineTool({
   },
 });
 
-export const listSandboxContainers = defineTool({
-  name: "listSandboxContainers",
-  description:
-    "Lists all the containers (and their containerId) running inside a sandbox/network. Use this before removeAgentContainer to find the containerId to remove.",
-  inputSchema: z.object({
-    sandboxId: z
-      .string()
-      .describe("Pass the sandboxId to list the containers running in it"),
-  }),
-  execute: async ({ sandboxId }) => {
-    const containers = await getContainersBySandboxId(sandboxId);
-
-    return {
-      ok: true,
-      output: JSON.stringify(containers),
-    };
-  },
-});
-
 export const startAgentContainer = defineTool({
   name: "startAgentContainer",
   description:
@@ -234,7 +219,7 @@ export const startAgentContainer = defineTool({
 export const stopAgentContainer = defineTool({
   name: "stopAgentContainer",
   description:
-    "Stops a running container without removing it. Its filesystem and its sandbox/network are left in place, so it stays around for listSandboxContainers/listSessionContainers and can be targeted again later (e.g. with removeAgentContainer). Not destructive, no approval needed.",
+    "Stops a running container without removing it. Its filesystem and its sandbox/network are left in place, so it stays around for listSessionContainers and can be targeted again later (e.g. with removeAgentContainer). Not destructive, no approval needed.",
   inputSchema: z.object({
     containerId: z.string().describe("Id of the container to stop"),
   }),
