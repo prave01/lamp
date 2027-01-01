@@ -1,9 +1,16 @@
 import { db } from "..";
+import { NotFoundError } from "../../errors";
 
 export const getSandboxBySessionId = async (sessionId: string) => {
-  return await db.query.sandboxTable.findFirst({
+  const sandbox = await db.query.sandboxTable.findFirst({
     where: {
       sessionId,
     },
   });
+
+  if (!sandbox) {
+    throw new NotFoundError(`Sandbox not found for session: ${sessionId}`);
+  }
+
+  return sandbox;
 };

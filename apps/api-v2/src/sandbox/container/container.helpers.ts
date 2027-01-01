@@ -26,18 +26,14 @@ export const assertContainerInSession = async (
   sessionId: string,
 ) => {
   const ContainerNotFound = `Container ${containerId} not found in this session`;
-  const container = await getContainerById(containerId);
-  const sandbox = await getSandboxBySessionId(sessionId);
+  try {
+    const container = await getContainerById(containerId);
+    const sandbox = await getSandboxBySessionId(sessionId);
 
-  if (!sandbox) {
-    throw new NotFoundError(ContainerNotFound);
-  }
-
-  if (!container) {
-    throw new NotFoundError(ContainerNotFound);
-  }
-
-  if (container.sandboxId !== sandbox.id) {
+    if (container.sandboxId !== sandbox.id) {
+      throw new NotFoundError(ContainerNotFound);
+    }
+  } catch (err) {
     throw new NotFoundError(ContainerNotFound);
   }
 };
