@@ -1,6 +1,6 @@
 import path from "node:path";
 import { WORKSPACE } from "../../constants";
-import { getContainerById } from "../../db/queries";
+import { getContainerById, getSandboxBySessionId } from "../../db/queries";
 import { ContainerError, NotFoundError } from "../../errors";
 import { docker } from "../docker.client";
 
@@ -19,4 +19,25 @@ export const resolveInWorkspace = (p: string) => {
   }
 
   return full;
+};
+
+export const assertContainerInSession = async (
+  containerId: string,
+  sessionId: string,
+) => {
+  const ContainerNotFound = `Container ${containerId} not found in this session`;
+  const container = await getContainerById(containerId);
+  const sandbox = await getSandboxBySessionId(sessionId);
+
+  if (!sandbox) {
+    throw new NotFoundError(ContainerNotFound);
+  }
+
+  if (!container) {
+    throw new NotFoundError(ContainerNotFound);
+  }
+
+  if (container.sandboxId !== sandbox.id) {
+    throw new NotFoundError(ContainerNotFound);
+  }
 };

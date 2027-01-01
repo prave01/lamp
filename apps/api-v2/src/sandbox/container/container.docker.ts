@@ -104,6 +104,8 @@ export const removeContainer = async (
   containerId: string,
   sessionId: string,
 ) => {
+  // this has its own ownership check - the empty db row will be considered as already removed so it is retry-safe
+  // executor (llm/tools/index.ts) has the ownership for every tool with a containerId except removeAgentContainer
   const agent = await getContainerById(containerId);
   const sandbox = await getSandboxBySessionId(sessionId);
 

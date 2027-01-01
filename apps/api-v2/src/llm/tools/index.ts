@@ -3,6 +3,9 @@ import type OpenAI from "openai";
 import type { Socket } from "socket.io";
 import { NEEDS_APPROVAL, requestApproval } from "./tools.approval";
 import { allowedList, ToolRegistry } from "./tools.registry";
+import { assertContainerInSession } from "../../sandbox/container/container.helpers";
+import { errMessage } from "./tools.helpers";
+import { removeAgentContainer } from "./container/container.tools";
 
 export const ToolResolver = (
   list: Array<keyof typeof ToolRegistry>,
@@ -49,6 +52,28 @@ export const executor = async (
       ok: false,
       error: `Invalid arguments: ${parsedArgs.error.message}`,
     };
+  }
+
+  // Ownership check: the container must belong to this run's session.
+  // removeAgentContainer is skipped: removeContainer does its own check and
+  // must stay retry-safe (a missing row there means "already deleted").
+  if (
+    "containerId" in parsedArgs.data &&
+    tool.name !== removeAgentContainer.name
+  ) {
+    const { containerId } = parsedArgs.data;
+    try {
+      await assertContainerInSession(containerId, sessionId);
+    } catch (err) {
+      console.error(
+        `Ownership check failed: tool=${name} containerId=${containerId} sessionId=${sessionId}`,
+        err,
+      );
+      return {
+        ok: false,
+        error: errMessage(err),
+      };
+    }
   }
 
   // HITL - Human in the loop
