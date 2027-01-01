@@ -24,25 +24,41 @@ export const createSandboxNetwork = async (sessionId: string) => {
 
   console.log("Sandbox created", network.id);
 
-  const [sandbox] = await db
-    .insert(sandboxTable)
-    .values({
-      id: network.id,
-      sessionId,
-    })
-    .returning({
-      id: sandboxTable.id,
-      status: sandboxTable.status,
+  try {
+    const [sandbox] = await db
+      .insert(sandboxTable)
+      .values({
+        id: network.id,
+        sessionId,
+      })
+      .returning({
+        id: sandboxTable.id,
+        status: sandboxTable.status,
+      });
+
+    network.inspect((_, result) => {
+      console.log("Network inspection", result?.Name);
+      console.log(result?.Labels);
     });
 
-  network.inspect((_, result) => {
-    console.log("Network inspection", result?.Name);
-    console.log(result?.Labels);
-  });
+    if (!sandbox) {
+      throw new Error(
+        `Sandbox insert returned no row for network ${network.id}`,
+      );
+    }
 
-  return {
-    sandboxId: sandbox?.id,
-  };
+    return {
+      sandboxId: sandbox.id,
+    };
+  } catch (err) {
+    await network.remove().catch((e) => {
+      console.error(
+        `Error while removing the docker network: ${network.id}`,
+        e,
+      );
+    });
+    throw err;
+  }
 };
 
 // Removes the sandbox's Docker network and its DB row. Call once the

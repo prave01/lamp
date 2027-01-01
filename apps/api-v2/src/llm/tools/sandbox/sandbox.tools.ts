@@ -12,7 +12,7 @@ export const createSandbox = defineTool({
       const result = await createSandboxNetwork(ctx.sessionId);
       return {
         ok: true,
-        output: result.sandboxId as string,
+        output: result.sandboxId,
       };
     } catch (err) {
       return {
