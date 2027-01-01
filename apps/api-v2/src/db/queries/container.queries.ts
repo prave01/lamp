@@ -1,19 +1,12 @@
-import { NotFoundError } from "../../errors";
 import { db } from "..";
 import { getSandboxBySessionId } from "./sandbox.queries";
 
-export const getContainerById = async (containerId: string) => {
-  const container = await db.query.containerTable.findFirst({
+export const getContainerById = async (id: string) => {
+  return await db.query.containerTable.findFirst({
     where: {
-      id: containerId,
+      id,
     },
   });
-
-  if (!container) {
-    throw new NotFoundError(`No container found for id: ${containerId}`);
-  }
-
-  return container;
 };
 
 export const getContainersBySandboxId = async (sandboxId: string) => {

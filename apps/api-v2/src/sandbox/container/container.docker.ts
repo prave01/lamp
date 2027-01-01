@@ -109,6 +109,20 @@ export const removeContainer = async (
   const agent = await getContainerById(containerId);
   const sandbox = await getSandboxBySessionId(sessionId);
 
+  if (!sandbox) {
+    throw new NotFoundError(
+      `No sandbox found for the current session: ${sessionId}`,
+    );
+  }
+
+  if (!agent) {
+    return {
+      containerId,
+      sandboxId: sandbox.id,
+      isDeleted: false,
+    };
+  }
+
   if (agent.sandboxId !== sandbox.id) {
     throw new NotFoundError(
       "The container you are trying to delete is not found in the current session's sandbox",
