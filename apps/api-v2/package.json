@@ -1,7 +1,8 @@
 {
   "name": "api-v2",
   "scripts": {
-    "dev": "bun run --hot --watch src/index.ts"
+    "dev": "bun run --hot --watch src/index.ts",
+    "check-types": "tsc --noEmit"
   },
   "dependencies": {
     "@hono/bun": "^1.0.1",
